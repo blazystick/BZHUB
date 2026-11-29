@@ -286,34 +286,26 @@ function GameModule.Register(api)
             SortOrder = Enum.SortOrder.LayoutOrder
         }, worldList)
 
+        -- Win gates supplied for the three known worlds.
+        -- Keeping this data explicit makes the picker reliable even when
+        -- the game's map folders use non-obvious names.
+        local WORLD_WINS = {
+            ["World 1"] = {
+                "1", "3", "10", "20", "50", "100", "150", "300",
+                "500", "1k", "2.5k", "10k", "50k", "150k"
+            },
+            ["World 2"] = {
+                "250k", "400k", "600k", "1M", "1.5M", "2.5M", "4M",
+                "6M", "10M", "15M", "20M", "25M", "40M", "60M", "100M"
+            },
+            ["World 3"] = {
+                "300M", "500M", "800M", "1.25B", "2B", "5.5B", "8.5B",
+                "16B", "25B", "40B", "65B", "100B", "200B"
+            }
+        }
+
         local function listWorlds()
-            local found = {}
-            local seen = {}
-            local function add(name)
-                if type(name) == "string" and #name > 0 and not seen[name] then
-                    seen[name] = true
-                    table.insert(found, name)
-                end
-            end
-
-            local worldContainer = workspace:FindFirstChild("Worlds")
-                or workspace:FindFirstChild("worlds")
-                or workspace:FindFirstChild("Maps")
-            if worldContainer then
-                for _, child in ipairs(worldContainer:GetChildren()) do
-                    add(child.Name)
-                end
-            end
-
-            for _, child in ipairs(workspace:GetChildren()) do
-                if child:IsA("Folder") and (string.find(string.lower(child.Name), "world")
-                    or string.find(string.lower(child.Name), "zone")) then
-                    add(child.Name)
-                end
-            end
-
-            table.sort(found)
-            return found
+            return {"World 1", "World 2", "World 3"}
         end
 
         local function refreshWorlds()
@@ -339,7 +331,7 @@ function GameModule.Register(api)
                     BorderSizePixel = 0,
                     AutoButtonColor = false,
                     Font = Enum.Font.GothamSemibold,
-                    Text = worldName,
+                    Text = worldName .. "   ·   " .. tostring(#(WORLD_WINS[worldName] or {})) .. " wins",
                     TextColor3 = textColor,
                     TextSize = 11,
                     TextXAlignment = Enum.TextXAlignment.Left,
