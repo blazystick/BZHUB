@@ -124,7 +124,7 @@ function GameModule.Register(api)
         makeLabel(speedRow, "SpeedBoostTitle", "SPEED BOOST",
             UDim2.fromOffset(12, 7), UDim2.new(1, -145, 0, 20), 12, textColor, true)
         makeLabel(speedRow, "SpeedBoostHint", "Movement multiplier",
-            UDim2.fromOffset(12, 27), UDim2.new(1, -145, 0, 17), 10, mutedColor, false)
+            UDim2.fromOffset(12, 22), UDim2.new(1, -145, 0, 17), 10, mutedColor, false)
 
         local worldButton = make("TextButton", {
             Name = "WorldSelector",
@@ -632,7 +632,8 @@ function GameModule.Register(api)
             mainState.Text = enabled and "ON" or "OFF"
             mainState.BackgroundColor3 = enabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(65, 70, 80)
             mainToggle.BackgroundColor3 = enabled and Color3.fromRGB(24, 43, 49) or cardColor
-            animateOptions(enabled)
+            -- Keep the options background visible while OFF; collapse it while ON.
+            animateOptions(not enabled)
 
             if enabled then
                 status.Text = teleportEnabled and "Auto Teleport mode selected." or "Speed Boost mode selected."
