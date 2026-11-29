@@ -2700,7 +2700,13 @@ function BZHUB_API.AddCategory(name, text, callback)
         ZIndex = 22
     }, content)
     if name == "Automation" then
-        button.Text = "       " .. string.upper(text)
+        -- Automation already has a dedicated, precisely positioned label.
+        -- Do not also write to TextButton.Text or the two labels will overlap.
+        local categoryText = button:FindFirstChild("CategoryText")
+        if categoryText then
+            categoryText.Text = string.upper(text)
+        end
+        button.Text = ""
     end
     if name == "Upgrades" then
         button.Text = "    " .. string.upper(text)
