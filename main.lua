@@ -2873,7 +2873,7 @@ end
 local gameModuleFile = tostring(game.PlaceId) .. ".lua"
 
 local GAME_MODULE_URL =
-    "https://raw.githubusercontent.com/blazystick/BZHUB/f4b83e98050d8e86e635e91dd2eba10718f152a3/SupportedGames/"
+    "https://raw.githubusercontent.com/blazystick/BZHUB/25d0e89cb0c45352a8c1e51b86263688702f3e90/SupportedGames/"
     .. gameModuleFile
 
 print("[BZHUB] Selected game module:", gameModuleFile)
