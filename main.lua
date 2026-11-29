@@ -821,53 +821,9 @@ local function createCategoryLogo(parent, categoryName)
     local primary = coloredCategoryLogos and colors.Accent or neutral
     local secondary = coloredCategoryLogos and colors.Secondary or neutral
 
-    -- Automation uses a drawn node-and-link symbol instead of a font glyph.
-    -- This avoids missing Unicode characters in executor/Roblox fonts.
-    if categoryName == "Automation" then
-        local function piece(name, position, size, color, transparency)
-            return create("Frame", {
-                Name = name,
-                Position = position,
-                Size = size,
-                BackgroundColor3 = color,
-                BackgroundTransparency = transparency or 0,
-                BorderSizePixel = 0,
-                ZIndex = 30
-            }, logo)
-        end
-
-        -- Three rounded links converge on a central automation hub.
-        local linkColor = secondary
-        local links = {
-            {UDim2.fromOffset(9, 8), UDim2.fromOffset(10, 2), -35},
-            {UDim2.fromOffset(9, 20), UDim2.fromOffset(10, 2), 35},
-            {UDim2.fromOffset(3, 14), UDim2.fromOffset(10, 2), 0}
-        }
-        for index, data in ipairs(links) do
-            local link = piece("AutomationLink" .. index, data[1], data[2], linkColor, 0.12)
-            link.AnchorPoint = Vector2.new(0, 0.5)
-            link.Rotation = data[3]
-            round(link, 3)
-        end
-
-        local nodes = {
-            {Name = "AutomationNodeTop", Position = UDim2.fromOffset(12, 2), Size = 7, Color = secondary},
-            {Name = "AutomationNodeLeft", Position = UDim2.fromOffset(2, 12), Size = 8, Color = primary},
-            {Name = "AutomationNodeRight", Position = UDim2.fromOffset(19, 12), Size = 8, Color = primary},
-            {Name = "AutomationHub", Position = UDim2.fromOffset(10, 11), Size = 10, Color = primary}
-        }
-        for _, data in ipairs(nodes) do
-            local node = piece(data.Name, data.Position, UDim2.fromOffset(data.Size, data.Size), data.Color)
-            round(node, 20)
-            if data.Name == "AutomationHub" then
-                stroke(node, secondary, 0.18).Thickness = 1.2
-            end
-        end
-        return logo
-    end
-
     local glyphs = {
         Home = "⌂",
+        Automation = "⚡",
         Information = "ⓘ",
         Settings = "⚙",
         Upgrades = "✧",
