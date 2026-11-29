@@ -1,3 +1,4 @@
+-- BZHUB Automation module revision 31
 local GameModule = {}
 
 function GameModule.Register(api)
