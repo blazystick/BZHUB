@@ -5,6 +5,7 @@ function GameModule.Register(api)
     api.AddCategory("Automation", "AUTOMATION", function(page)
         local Players = game:GetService("Players")
         local RunService = game:GetService("RunService")
+        local TweenService = game:GetService("TweenService")
         local UserInputService = game:GetService("UserInputService")
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
@@ -66,7 +67,8 @@ function GameModule.Register(api)
             Position = UDim2.fromOffset(18, 82),
             Size = UDim2.new(1, -36, 0, 280),
             BackgroundColor3 = panelColor,
-            BorderSizePixel = 0
+            BorderSizePixel = 0,
+            ClipsDescendants = true
         }, page)
         corner(card, 12)
         outline(card, 0.18)
@@ -414,12 +416,90 @@ function GameModule.Register(api)
             updateMode()
         end)
 
+        local optionTweens = {}
+        local optionTransparency = {}
+
+        -- Capture each option's original visual transparency once so the
+        -- panel can smoothly slide/fade in and out without changing styling.
+        for _, object in ipairs(options:GetDescendants()) do
+            local values = {}
+            if object:IsA("Frame") or object:IsA("TextButton") or object:IsA("TextLabel") then
+                if object:IsA("Frame") or object:IsA("TextButton") then
+                    values.BackgroundTransparency = object.BackgroundTransparency
+                end
+                if object:IsA("TextButton") or object:IsA("TextLabel") then
+                    values.TextTransparency = object.TextTransparency
+                end
+                optionTransparency[object] = values
+            elseif object:IsA("UIStroke") then
+                optionTransparency[object] = {Transparency = object.Transparency}
+            end
+        end
+
+        local function animateOptions(show)
+            for _, tween in ipairs(optionTweens) do
+                pcall(function() tween:Cancel() end)
+            end
+            table.clear(optionTweens)
+
+            if show then
+                options.Visible = true
+                options.Position = UDim2.fromOffset(14, 39)
+                for object, values in pairs(optionTransparency) do
+                    if object and object.Parent then
+                        for property in pairs(values) do
+                            object[property] = 1
+                        end
+                    end
+                end
+                card.Size = UDim2.new(1, -36, 0, 70)
+            end
+
+            local duration = 0.28
+            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            local targetCardHeight = show and 280 or 70
+            local cardTween = TweenService:Create(card, info, {
+                Size = UDim2.new(1, -36, 0, targetCardHeight)
+            })
+            table.insert(optionTweens, cardTween)
+            cardTween:Play()
+
+            local positionTween = TweenService:Create(options, info, {
+                Position = show and UDim2.fromOffset(14, 68) or UDim2.fromOffset(14, 38)
+            })
+            table.insert(optionTweens, positionTween)
+            positionTween:Play()
+
+            for object, values in pairs(optionTransparency) do
+                if object and object.Parent then
+                    local goals = {}
+                    for property, original in pairs(values) do
+                        goals[property] = show and original or 1
+                    end
+                    local tween = TweenService:Create(object, info, goals)
+                    table.insert(optionTweens, tween)
+                    tween:Play()
+                end
+            end
+
+            if not show then
+                task.delay(duration, function()
+                    if not farmEnabled then
+                        options.Visible = true
+                    else
+                        options.Visible = false
+                    end
+                end)
+            end
+        end
+
         local function setFarmEnabled(enabled)
             farmEnabled = enabled
-            options.Visible = enabled
             mainState.Text = enabled and "ON" or "OFF"
             mainState.BackgroundColor3 = enabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(65, 70, 80)
             mainToggle.BackgroundColor3 = enabled and Color3.fromRGB(24, 43, 49) or cardColor
+            animateOptions(not enabled)
+
             if enabled then
                 status.Text = teleportEnabled and "Auto Teleport mode selected." or "Speed Boost mode selected."
                 updateMode()
@@ -470,7 +550,8 @@ function GameModule.Register(api)
         end)
 
         setSpeed(1)
-        options.Visible = false
+        options.Visible = true
+        card.Size = UDim2.new(1, -36, 0, 280)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
