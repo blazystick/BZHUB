@@ -1677,9 +1677,9 @@ for x = 18, 900, 24 do
             ColorSequenceKeypoint.new(1, THEMES[theme].Tertiary)
         }),
         Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.55),
-            NumberSequenceKeypoint.new(0.5, 0.08),
-            NumberSequenceKeypoint.new(1, 0.55)
+            NumberSequenceKeypoint.new(0, 0.72),
+            NumberSequenceKeypoint.new(0.5, 0.12),
+            NumberSequenceKeypoint.new(1, 0.72)
         })
     }, line)
 end
@@ -1695,12 +1695,52 @@ for y = 18, 700, 24 do
             ColorSequenceKeypoint.new(1, THEMES[theme].Tertiary)
         }),
         Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.55),
-            NumberSequenceKeypoint.new(0.5, 0.08),
-            NumberSequenceKeypoint.new(1, 0.55)
+            NumberSequenceKeypoint.new(0, 0.72),
+            NumberSequenceKeypoint.new(0.5, 0.12),
+            NumberSequenceKeypoint.new(1, 0.72)
         })
     }, line)
 end
+-- Smooth animated gradient flow for the interface surfaces and grid.
+local function animateInterfaceGradient(gradient, duration, reverse)
+    if not gradient or not gradient:IsA("UIGradient") then return end
+    local direction = reverse and -1 or 1
+    gradient.Offset = Vector2.new(-direction, 0)
+    local flow = TweenService:Create(
+        gradient,
+        TweenInfo.new(duration or 8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true),
+        {Offset = Vector2.new(direction, 0)}
+    )
+    flow:Play()
+    return flow
+end
+
+local interfaceGradientTweens = {}
+local function startInterfaceGradientMotion()
+    for _, activeTween in ipairs(interfaceGradientTweens) do
+        pcall(function() activeTween:Cancel() end)
+    end
+    table.clear(interfaceGradientTweens)
+
+    local surfaceGradients = {
+        mainSurfaceGradient,
+        contentSurfaceGradient,
+        homeCardGradient
+    }
+    for index, gradient in ipairs(surfaceGradients) do
+        local activeTween = animateInterfaceGradient(gradient, 11 + index * 2, index % 2 == 0)
+        if activeTween then table.insert(interfaceGradientTweens, activeTween) end
+    end
+
+    for _, gridLine in ipairs(interfaceGrid:GetChildren()) do
+        local gradient = gridLine:FindFirstChild("GridGradient")
+        if gradient then
+            local activeTween = animateInterfaceGradient(gradient, 7 + (#interfaceGradientTweens % 5), false)
+            if activeTween then table.insert(interfaceGradientTweens, activeTween) end
+        end
+    end
+end
+
 local function updateInterfaceGrid()
     interfaceGrid.Visible = interfaceGridEnabled
     local transparency = 1 - interfaceGridOpacity * 0.34
@@ -1710,6 +1750,8 @@ local function updateInterfaceGrid()
         end
     end
 end
+startInterfaceGradientMotion()
+
 local interfaceGridSetting = create("Frame", {Name = "InterfaceGridSetting", Position = UDim2.fromOffset(15, 210),
     Size = UDim2.new(1, -30, 0, 78), BackgroundColor3 = THEMES[theme].Card, BorderSizePixel = 0, ZIndex = 24}, settingsPage)
 round(interfaceGridSetting, 9)
