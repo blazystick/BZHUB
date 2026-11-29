@@ -535,6 +535,23 @@ if typeof(gethui) == "function" then
     end
 end
 
+-- Remove any previous BZHUB instance before creating a fresh interface.
+-- This also clears older versions that may still contain the black pointer shadow.
+local function removePreviousBZHUB(container)
+    if not container then return end
+    local previous = container:FindFirstChild("BZHUB")
+    if previous then
+        pcall(function()
+            previous:Destroy()
+        end)
+    end
+end
+
+removePreviousBZHUB(bzhubGuiParent)
+if bzhubGuiParent ~= playerGui then
+    removePreviousBZHUB(playerGui)
+end
+
 screenGui = create("ScreenGui", {
     Name = "BZHUB",
     ResetOnSpawn = false,
