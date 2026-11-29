@@ -2170,6 +2170,37 @@ function BZHUB_API.AddCategory(name, text, callback)
     }, content)
     if name == "Automation" then
         button.Text = "    " .. string.upper(text)
+
+        -- Small custom circuit logo (GUI shapes, not an emoji).
+        local logo = create("Frame", {
+            Name = "AutomationLogo",
+            Position = UDim2.fromOffset(11, 10),
+            Size = UDim2.fromOffset(18, 18),
+            BackgroundTransparency = 1,
+            ZIndex = 29
+        }, button)
+
+        local circuitLine = create("Frame", {
+            Name = "CircuitLine",
+            Position = UDim2.fromOffset(3, 8),
+            Size = UDim2.fromOffset(12, 2),
+            BackgroundColor3 = ACCENT,
+            BorderSizePixel = 0,
+            ZIndex = 30
+        }, logo)
+        round(circuitLine, 2)
+
+        for index, x in ipairs({0, 6, 12}) do
+            local node = create("Frame", {
+                Name = "CircuitNode" .. index,
+                Position = UDim2.fromOffset(x, 6),
+                Size = UDim2.fromOffset(6, 6),
+                BackgroundColor3 = ACCENT,
+                BorderSizePixel = 0,
+                ZIndex = 31
+            }, logo)
+            round(node, 6)
+        end
     end
     if name == "Upgrades" then
         button.Text = "    " .. string.upper(text)
