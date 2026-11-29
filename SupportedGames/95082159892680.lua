@@ -171,7 +171,7 @@ function GameModule.Register(api)
         corner(sliderKnob, 10)
 
         local speedValue = makeLabel(speedRow, "SpeedValue", "1.0x",
-            UDim2.new(1, -66, 0, 37), UDim2.fromOffset(54, 20), 11, accent, true)
+            UDim2.new(1, -66, 0, 22), UDim2.fromOffset(54, 20), 11, accent, true)
         speedValue.TextXAlignment = Enum.TextXAlignment.Right
 
         local modeRow = make("Frame", {
