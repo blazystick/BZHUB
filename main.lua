@@ -2304,6 +2304,9 @@ end)
 -- THEME APPLICATION
 --==================================================
 
+-- Forward declaration: applyTheme runs before the mouse-glow objects are built.
+local glowLayers = {}
+
 local function applyTheme(name)
     if not THEMES[name] then return end
 
@@ -3529,7 +3532,7 @@ local glow = create("Frame", {
     ZIndex = 27
 }, main)
 
-local glowLayers = {}
+glowLayers = {}
 local glowSettings = {
     {260, 0.992},
     {232, 0.989},
