@@ -825,8 +825,8 @@ end
 local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
-        Position = UDim2.fromOffset(4, 10),
-        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(5, 9),
+        Size = UDim2.fromOffset(20, 20),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, parent)
@@ -2600,7 +2600,7 @@ local function selectCategory(name)
         local logo = button:FindFirstChild("CategoryLogo")
         if logo then
             tween(logo, 0.28, {
-                Position = UDim2.fromOffset(selected and 15 or 4, 10)
+                Position = UDim2.fromOffset(selected and 16 or 5, 9)
             }, Enum.EasingStyle.Quint)
         end
         local categoryLabel = button:GetAttribute("CategoryLabel") or button.Name
@@ -3664,10 +3664,12 @@ end
 -- modules do not need their own shadow implementation.
 local shadowPlanes = {}
 local shadowPlaneSettings = {
-    {Name = "GuiBackground", Height = 1.5, ZIndex = 11, Blur = 1.10, Strength = 0.34},
-    {Name = "CategoryContent", Height = 5, ZIndex = 20, Blur = 1.22, Strength = 0.38},
-    {Name = "CategoryNames", Height = 4, ZIndex = 25, Blur = 0.92, Strength = 0.36},
-    {Name = "CategoryButtons", Height = 6, ZIndex = 24, Blur = 1.32, Strength = 0.42}
+    -- Keep the projected shadow above its target surface; the previous
+    -- ZIndex values placed most planes underneath opaque UI frames.
+    {Name = "GuiBackground", Height = 1.5, ZIndex = 22, Blur = 1.10, Strength = 0.28},
+    {Name = "CategoryContent", Height = 5, ZIndex = 22, Blur = 1.22, Strength = 0.32},
+    {Name = "CategoryNames", Height = 4, ZIndex = 27, Blur = 0.92, Strength = 0.30},
+    {Name = "CategoryButtons", Height = 6, ZIndex = 27, Blur = 1.32, Strength = 0.34}
 }
 
 for _, planeInfo in ipairs(shadowPlaneSettings) do
@@ -3683,7 +3685,7 @@ for _, planeInfo in ipairs(shadowPlaneSettings) do
     local layers = {}
     for layerIndex = 1, 12 do
         local progress = (layerIndex - 1) / 11
-        local diameter = math.floor((142 - progress * 112) * planeInfo.Blur)
+        local diameter = math.floor((148 - progress * 104) * planeInfo.Blur)
         local layer = create("Frame", {
             Name = "ShadowSoftLayer_" .. layerIndex,
             Size = UDim2.fromOffset(diameter, diameter),
@@ -3700,7 +3702,7 @@ for _, planeInfo in ipairs(shadowPlaneSettings) do
             -- Strong inner core with a gradual fade toward the outside.
             -- Previous values stayed around 97-99% transparent and were
             -- effectively invisible on BZHUB's dark surfaces.
-            Transparency = math.clamp(0.90 - (progress * planeInfo.Strength), 0.48, 0.90)
+            Transparency = math.clamp(0.84 - (progress * planeInfo.Strength), 0.52, 0.84)
         })
     end
 
