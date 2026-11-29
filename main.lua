@@ -872,7 +872,7 @@ local function createCategory(name, text, y, isBottom)
             isBottom and 1 or 0,
             isBottom and -44 or y
         ),
-        Size = UDim2.new(1, 0, 0, 38),
+        Size = UDim2.new(1, 0, 0, 40),
         BackgroundColor3 = THEMES[theme].Category,
         BorderSizePixel = 0,
         Text = text,
@@ -901,17 +901,17 @@ local function createCategory(name, text, y, isBottom)
 
     button.MouseEnter:Connect(function()
         if currentCategory ~= name then
-            tween(button, 0.15, {
+            tween(button, 0.28, {
                 BackgroundColor3 = THEMES[theme].Hover
-            })
+            }, Enum.EasingStyle.Quint)
         end
     end)
 
     button.MouseLeave:Connect(function()
         if currentCategory ~= name then
-            tween(button, 0.15, {
+            tween(button, 0.32, {
                 BackgroundColor3 = THEMES[theme].Category
-            })
+            }, Enum.EasingStyle.Quint)
         end
     end)
 
@@ -925,7 +925,7 @@ local homeButton = createCategory("Home", translate("Home"), 0)
 
 local informationButton
 if gameSupported then
-    informationButton = createCategory("Information", translate("Information"), 45)
+    informationButton = createCategory("Information", translate("Information"), 50)
 end
 
 local settingsButton = createCategory("Settings", translate("Settings"), 0, true)
@@ -2183,10 +2183,10 @@ local function applyTheme(name)
     for buttonName, button in pairs(categoryButtons) do
         local selected = buttonName == currentCategory
 
-        button.BackgroundColor3 = selected
-            and colors.Category
-            or colors.Dark
-        button.TextColor3 = selected and colors.Text or colors.Muted
+        tween(button, 0.42, {
+            BackgroundColor3 = selected and colors.Category or colors.Dark,
+            TextColor3 = selected and colors.Text or colors.Muted
+        }, Enum.EasingStyle.Quint)
 
         local indicator = button:FindFirstChild("NeonIndicator")
 
@@ -2311,11 +2311,14 @@ local function selectCategory(name)
         local selected = buttonName == name
         local indicator = button:FindFirstChild("NeonIndicator")
 
-        tween(button, 0.2, {
+        tween(button, 0.38, {
             BackgroundColor3 = selected
                 and THEMES[theme].Category
-                or Color3.fromRGB(12, 14, 18)
-        })
+                or THEMES[theme].Dark,
+            TextColor3 = selected
+                and THEMES[theme].Text
+                or THEMES[theme].Muted
+        }, Enum.EasingStyle.Quint)
 
         if indicator then
             indicator.Visible = selected
@@ -2417,7 +2420,7 @@ function BZHUB_API.AddCategory(name, text, callback)
     local button = createCategory(
         name,
         text,
-        90 + ((gameCategoryCount - 1) * 45),
+        100 + ((gameCategoryCount - 1) * 50),
         false
     )
 
@@ -3301,69 +3304,65 @@ buttonHover(
 -- MOUSE GLOW
 --==================================================
 
+-- Keep the glow inside the window so it clips to its edges and stays
+-- underneath the navigation buttons and other foreground controls.
 local glow = create("Frame", {
     Name = "MouseGlow",
-    Size = UDim2.fromOffset(40, 40),
+    Size = UDim2.fromOffset(220, 220),
     AnchorPoint = Vector2.new(0.5, 0.5),
     BackgroundTransparency = 1,
-    ZIndex = 50
-}, screenGui)
+    ZIndex = 24
+}, main)
 
 local glowLayers = {}
-
 local glowSettings = {
-    {38, 0.97},
-    {30, 0.93},
-    {23, 0.84},
-    {16, 0.62},
-    {10, 0.25},
-    {5, 0.02}
+    {220, 0.985},
+    {194, 0.982},
+    {168, 0.978},
+    {144, 0.972},
+    {120, 0.965},
+    {98, 0.955},
+    {78, 0.942},
+    {60, 0.925},
+    {44, 0.905},
+    {28, 0.875},
+    {14, 0.84}
 }
 
 for index, setting in ipairs(glowSettings) do
     local circle = create("Frame", {
-        Name = "Circle_" .. index,
+        Name = "GlowLayer_" .. index,
         Size = UDim2.fromOffset(setting[1], setting[1]),
         Position = UDim2.fromScale(0.5, 0.5),
         AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundColor3 = Color3.fromRGB(235, 243, 255),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        ZIndex = index
+        ZIndex = 24
     }, glow)
-
-    round(circle, 100)
-
-    table.insert(glowLayers, {
-        Frame = circle,
-        Transparency = setting[2]
-    })
+    round(circle, 120)
+    table.insert(glowLayers, {Frame = circle, Transparency = setting[2]})
 end
 
 local hovering = false
 local glowTweens = {}
+local glowTarget = Vector2.zero
+local glowCurrent = Vector2.zero
 
 local function setGlow(state)
     if hovering == state then return end
-
     hovering = state
-
     for _, animation in ipairs(glowTweens) do
         animation:Cancel()
     end
-
     table.clear(glowTweens)
 
     for _, data in ipairs(glowLayers) do
         local animation = TweenService:Create(
             data.Frame,
-            TweenInfo.new(0.35, Enum.EasingStyle.Sine),
-            {
-                BackgroundTransparency = state
-                    and data.Transparency or 1
-            }
+            TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            {BackgroundTransparency = state and data.Transparency or 1}
         )
-
         table.insert(glowTweens, animation)
         animation:Play()
     end
@@ -3443,8 +3442,6 @@ RunService:BindToRenderStep(
         if main.Visible and not minimized then
             local mouse = UserInputService:GetMouseLocation()
 
-            glow.Position = UDim2.fromOffset(mouse.X, mouse.Y)
-
             local position = main.AbsolutePosition
             local size = main.AbsoluteSize
 
@@ -3453,6 +3450,15 @@ RunService:BindToRenderStep(
                 mouse.X <= position.X + size.X and
                 mouse.Y >= position.Y and
                 mouse.Y <= position.Y + size.Y
+
+            if inside then
+                glowTarget = Vector2.new(mouse.X - position.X, mouse.Y - position.Y)
+                if glowCurrent == Vector2.zero then
+                    glowCurrent = glowTarget
+                end
+                glowCurrent = glowCurrent:Lerp(glowTarget, 0.24)
+                glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y)
+            end
 
             setGlow(inside)
         else
