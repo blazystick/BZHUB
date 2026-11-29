@@ -265,6 +265,7 @@ function GameModule.Register(api)
             BackgroundColor3 = Color3.fromRGB(17, 24, 36),
             BorderSizePixel = 0,
             Visible = false,
+            ClipsDescendants = true,
             ZIndex = 20
         }, pickerGui)
         corner(picker, 13)
@@ -463,60 +464,61 @@ function GameModule.Register(api)
         end
 
         local modeAnimationId = 0
+        local speedRowScale = make("UIScale", {Scale = 1}, speedRow)
+        local teleportRowScale = make("UIScale", {Scale = 1}, modeRow)
+
         local function updateMode()
             modeAnimationId += 1
             local animationId = modeAnimationId
             local incoming = teleportEnabled and modeRow or speedRow
             local outgoing = teleportEnabled and speedRow or modeRow
-            local duration = 0.22
+            local incomingScale = teleportEnabled and teleportRowScale or speedRowScale
+            local outgoingScale = teleportEnabled and speedRowScale or teleportRowScale
+            local duration = 0.32
             local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
+            -- The outgoing row contracts away; the replacement enters the
+            -- exact same slot from slightly enlarged/offset and settles into place.
             incoming.Visible = true
-            incoming.Position = UDim2.fromOffset(0, 8)
-            incoming.BackgroundTransparency = 0.35
+            incoming.Position = UDim2.fromOffset(18, 0)
+            incomingScale.Scale = 1.22
+            incoming.BackgroundTransparency = 0
             for _, child in ipairs(incoming:GetDescendants()) do
                 if child:IsA("TextLabel") or child:IsA("TextButton") then
-                    child.TextTransparency = 0.35
-                elseif child:IsA("Frame") then
-                    child.BackgroundTransparency = math.max(child.BackgroundTransparency, 0.35)
+                    child.TextTransparency = 0
                 end
             end
+
             TweenService:Create(incoming, info, {
-                Position = UDim2.fromOffset(0, 0),
-                BackgroundTransparency = 0
+                Position = UDim2.fromOffset(0, 0)
             }):Play()
-            for _, child in ipairs(incoming:GetDescendants()) do
-                if child:IsA("TextLabel") or child:IsA("TextButton") then
-                    TweenService:Create(child, info, {TextTransparency = 0}):Play()
-                elseif child:IsA("Frame") then
-                    TweenService:Create(child, info, {BackgroundTransparency = 0}):Play()
-                end
-            end
+            TweenService:Create(incomingScale, info, {Scale = 1}):Play()
+
             TweenService:Create(outgoing, info, {
-                Position = UDim2.fromOffset(0, -7),
+                Position = UDim2.fromOffset(0, 0),
                 BackgroundTransparency = 1
             }):Play()
+            TweenService:Create(outgoingScale, info, {Scale = 0.72}):Play()
             for _, child in ipairs(outgoing:GetDescendants()) do
                 if child:IsA("TextLabel") or child:IsA("TextButton") then
                     TweenService:Create(child, info, {TextTransparency = 1}):Play()
-                elseif child:IsA("Frame") then
-                    TweenService:Create(child, info, {BackgroundTransparency = 1}):Play()
                 end
             end
+
             task.delay(duration, function()
                 if modeAnimationId == animationId then
                     outgoing.Visible = false
                     outgoing.Position = UDim2.fromOffset(0, 0)
                     outgoing.BackgroundTransparency = 0
+                    outgoingScale.Scale = 1
                     for _, child in ipairs(outgoing:GetDescendants()) do
                         if child:IsA("TextLabel") or child:IsA("TextButton") then
                             child.TextTransparency = 0
-                        elseif child:IsA("Frame") then
-                            child.BackgroundTransparency = 0
                         end
                     end
                 end
             end)
+
             status.Position = UDim2.fromOffset(3, 100)
             TweenService:Create(autoTeleportTrack,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
