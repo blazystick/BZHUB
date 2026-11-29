@@ -2255,6 +2255,18 @@ local function applyTheme(name)
     local colors = THEMES[name]
     ACCENT = colors.Accent
 
+    -- Keep the pointer glow softly multicolored and theme-aware.
+    for _, data in ipairs(glowLayers) do
+        if data.Gradient then
+            data.Gradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, colors.Accent),
+                ColorSequenceKeypoint.new(0.34, colors.Secondary),
+                ColorSequenceKeypoint.new(0.68, colors.Tertiary),
+                ColorSequenceKeypoint.new(1, colors.Accent)
+            })
+        end
+    end
+
     main.BackgroundColor3 = colors.Dark
     content.BackgroundColor3 = colors.Panel
     homeCard.BackgroundColor3 = colors.Card
@@ -3429,25 +3441,25 @@ buttonHover(
 -- underneath the navigation buttons and other foreground controls.
 local glow = create("Frame", {
     Name = "MouseGlow",
-    Size = UDim2.fromOffset(220, 220),
+    Size = UDim2.fromOffset(260, 260),
     AnchorPoint = Vector2.new(0.5, 0.5),
     BackgroundTransparency = 1,
-    ZIndex = 24
+    ZIndex = 27
 }, main)
 
 local glowLayers = {}
 local glowSettings = {
-    {220, 0.985},
-    {194, 0.982},
-    {168, 0.978},
-    {144, 0.972},
-    {120, 0.965},
-    {98, 0.955},
-    {78, 0.942},
-    {60, 0.925},
-    {44, 0.905},
-    {28, 0.875},
-    {14, 0.84}
+    {260, 0.992},
+    {232, 0.989},
+    {204, 0.985},
+    {178, 0.980},
+    {152, 0.974},
+    {128, 0.966},
+    {104, 0.955},
+    {82, 0.940},
+    {62, 0.920},
+    {44, 0.895},
+    {26, 0.865}
 }
 
 for index, setting in ipairs(glowSettings) do
@@ -3456,13 +3468,23 @@ for index, setting in ipairs(glowSettings) do
         Size = UDim2.fromOffset(setting[1], setting[1]),
         Position = UDim2.fromScale(0.5, 0.5),
         AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = Color3.fromRGB(235, 243, 255),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        ZIndex = 24
+        ZIndex = 27
     }, glow)
-    round(circle, 120)
-    table.insert(glowLayers, {Frame = circle, Transparency = setting[2]})
+    round(circle, 140)
+    local glowGradient = create("UIGradient", {
+        Name = "MouseGlowGradient",
+        Rotation = 12,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, THEMES[theme].Accent),
+            ColorSequenceKeypoint.new(0.34, THEMES[theme].Secondary),
+            ColorSequenceKeypoint.new(0.68, THEMES[theme].Tertiary),
+            ColorSequenceKeypoint.new(1, THEMES[theme].Accent)
+        })
+    }, circle)
+    table.insert(glowLayers, {Frame = circle, Transparency = setting[2], Gradient = glowGradient})
 end
 
 local hovering = false
