@@ -786,21 +786,21 @@ local navigation = create("Frame", {
 
 local function updateCategoryLogoColors()
     local colors = THEMES[theme]
-    local palette = {colors.Accent, colors.Secondary, colors.Tertiary}
     for _, button in pairs(categoryButtons) do
         local logo = button:FindFirstChild("CategoryLogo")
         if logo then
-            for _, part in ipairs(logo:GetDescendants()) do
-                if part:GetAttribute("LogoColorIndex") then
-                    local colorIndex = part:GetAttribute("LogoColorIndex") or 1
-                    part.BackgroundColor3 = coloredCategoryLogos
-                        and palette[((colorIndex - 1) % #palette) + 1]
-                        or LOGO_NEUTRAL
-                elseif part.Name == "LogoStroke" then
-                    local outline = part:FindFirstChildOfClass("UIStroke")
-                    if outline then
-                        outline.Color = coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL
-                    end
+            local glyph = logo:FindFirstChild("Glyph")
+            local glow = logo:FindFirstChild("GlyphGlow")
+            local halo = logo:FindFirstChild("Halo")
+            local iconColor = coloredCategoryLogos and colors.Accent or LOGO_NEUTRAL
+            if glyph then glyph.TextColor3 = iconColor end
+            if glow then
+                glow.TextColor3 = coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL
+            end
+            if halo then
+                local outline = halo:FindFirstChildOfClass("UIStroke")
+                if outline then
+                    outline.Color = coloredCategoryLogos and colors.Tertiary or LOGO_NEUTRAL
                 end
             end
         end
@@ -810,98 +810,68 @@ end
 local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
-        Position = UDim2.fromOffset(5, 9),
-        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.fromOffset(4, 5),
+        Size = UDim2.fromOffset(28, 30),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, parent)
 
     local colors = THEMES[theme]
-    local palette = {colors.Accent, colors.Secondary, colors.Tertiary}
-    local function part(name, x, y, w, h, rotation, radius, colorIndex)
-        local index = colorIndex or ((#logo:GetChildren() % #palette) + 1)
-        local item = create("Frame", {
-            Name = name,
-            Position = UDim2.fromOffset(x, y),
-            Size = UDim2.fromOffset(w, h),
-            Rotation = rotation or 0,
-            BackgroundColor3 = coloredCategoryLogos and palette[index] or LOGO_NEUTRAL,
-            BorderSizePixel = 0,
-            ZIndex = 30
-        }, logo)
-        item:SetAttribute("LogoColorIndex", index)
-        if radius then round(item, radius) end
-        return item
-    end
-    local function ring(name, x, y, w, h, thickness, colorIndex)
-        local holder = create("Frame", {
-            Name = name, Position = UDim2.fromOffset(x, y),
-            Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
-            ZIndex = 30
-        }, logo)
-        round(holder, 20)
-        local index = colorIndex or 1
-        stroke(holder, coloredCategoryLogos and palette[index] or LOGO_NEUTRAL, thickness or 2)
-        holder:SetAttribute("LogoColorIndex", index)
-        return holder
-    end
+    local glyphs = {
+        Home = "⌂",
+        Information = "ⓘ",
+        Settings = "⚙",
+        Automation = "⟳",
+        Upgrades = "✧",
+        Dashboard = "◉",
+        EVENT = "✦"
+    }
+    local glyph = glyphs[categoryName] or "✧"
+    local neutral = LOGO_NEUTRAL
+    local primary = coloredCategoryLogos and colors.Accent or neutral
+    local secondary = coloredCategoryLogos and colors.Secondary or neutral
 
-    if categoryName == "Home" then
-        -- Minimal house silhouette with a contrasting doorway.
-        part("Roof", 2, 3, 16, 3, 0, 2, 2)
-        part("RoofLeft", 1, 5, 10, 2, -43, 2, 1)
-        part("RoofRight", 9, 5, 10, 2, 43, 2, 1)
-        part("HouseBody", 4, 9, 12, 9, 0, 2, 2)
-        part("Door", 9, 12, 3, 6, 0, 1, 3)
-    elseif categoryName == "Information" then
-        ring("InfoCircle", 2, 2, 16, 16, 2, 2)
-        part("InfoDot", 9, 5, 2, 2, 0, 2, 1)
-        part("InfoLine", 9, 9, 2, 6, 0, 2, 1)
-    elseif categoryName == "Settings" then
-        -- Gear icon: eight teeth around a clear central hub.
-        part("GearTop", 8, 1, 4, 5, 0, 1, 2)
-        part("GearBottom", 8, 14, 4, 5, 0, 1, 2)
-        part("GearLeft", 1, 8, 5, 4, 0, 1, 2)
-        part("GearRight", 14, 8, 5, 4, 0, 1, 2)
-        part("GearDiagonalA", 3, 3, 5, 4, -45, 1, 1)
-        part("GearDiagonalB", 12, 3, 5, 4, 45, 1, 1)
-        part("GearDiagonalC", 3, 13, 5, 4, 45, 1, 1)
-        part("GearDiagonalD", 12, 13, 5, 4, -45, 1, 1)
-        ring("GearHub", 6, 6, 8, 8, 2, 3)
-    elseif categoryName == "Automation" then
-        -- Flow path with a distinct start, decision and output node.
-        part("FlowLineTop", 5, 3, 10, 2, 0, 2, 2)
-        part("FlowLineStem", 9, 3, 2, 13, 0, 2, 2)
-        part("FlowLineBottom", 9, 14, 8, 2, 0, 2, 2)
-        ring("FlowStart", 1, 1, 7, 7, 2, 1)
-        ring("FlowDecision", 7, 7, 7, 7, 2, 3)
-        ring("FlowEnd", 13, 12, 6, 6, 2, 1)
-    elseif categoryName == "Upgrades" then
-        -- Upward arrow over a solid upgrade base.
-        part("UpgradeShaft", 9, 5, 3, 11, 0, 2, 2)
-        part("UpgradeArrowL", 3, 7, 9, 3, -45, 2, 1)
-        part("UpgradeArrowR", 9, 7, 9, 3, 45, 2, 1)
-        part("UpgradeBase", 4, 16, 12, 2, 0, 2, 3)
-    elseif categoryName == "Dashboard" then
-        -- Three rising metric bars and a baseline.
-        part("MetricBar1", 3, 11, 4, 6, 0, 1, 1)
-        part("MetricBar2", 8, 7, 4, 10, 0, 1, 2)
-        part("MetricBar3", 13, 3, 4, 14, 0, 1, 3)
-        part("MetricBase", 2, 18, 16, 2, 0, 2, 1)
-    elseif categoryName == "EVENT" then
-        -- Event ticket with a prominent star-like date marker.
-        part("TicketBody", 2, 4, 16, 13, 0, 3, 2)
-        part("TicketTopLine", 5, 7, 10, 2, 0, 2, 1)
-        part("TicketDate1", 5, 11, 3, 2, 0, 2, 1)
-        part("TicketDate2", 10, 11, 3, 2, 0, 2, 3)
-        part("TicketNotch", 9, 4, 2, 13, 0, 2, 3)
-    else
-        -- Generic category mark: clean four-point sparkle.
-        part("SparkleV", 9, 2, 2, 16, 0, 2, 2)
-        part("SparkleH", 2, 9, 16, 2, 0, 2, 1)
-        part("SparkleDiagA", 5, 5, 10, 2, 45, 2, 3)
-        part("SparkleDiagB", 5, 13, 10, 2, -45, 2, 3)
-    end
+    -- Soft circular halo: no blocky tiles or rectangular icon pieces.
+    local halo = create("Frame", {
+        Name = "Halo",
+        Position = UDim2.fromOffset(4, 4),
+        Size = UDim2.fromOffset(20, 20),
+        BackgroundTransparency = 1,
+        ZIndex = 29
+    }, logo)
+    round(halo, 20)
+    local haloStroke = stroke(halo, coloredCategoryLogos and colors.Tertiary or neutral, 0.78)
+    haloStroke.Thickness = 1
+
+    local glow = create("TextLabel", {
+        Name = "GlyphGlow",
+        Position = UDim2.fromOffset(0, -2),
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = glyph,
+        TextColor3 = secondary,
+        TextTransparency = 0.72,
+        TextSize = 25,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        ZIndex = 30
+    }, logo)
+
+    create("TextLabel", {
+        Name = "Glyph",
+        Position = UDim2.fromOffset(0, -2),
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = glyph,
+        TextColor3 = primary,
+        TextSize = 22,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        ZIndex = 31
+    }, logo)
+
     return logo
 end
 
