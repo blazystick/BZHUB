@@ -3576,19 +3576,15 @@ local glow = create("Frame", {
 }, main)
 
 glowLayers = glowLayers or {}
-local glowSettings = {
-    {170, 0.997},
-    {150, 0.996},
-    {130, 0.994},
-    {110, 0.992},
-    {92, 0.989},
-    {76, 0.985},
-    {62, 0.980},
-    {48, 0.974},
-    {36, 0.966},
-    {26, 0.955},
-    {18, 0.940}
-}
+-- More overlapping layers create a continuous soft radial falloff
+-- instead of visibly separated concentric rings.
+local glowSettings = {}
+for index = 1, 25 do
+    local progress = (index - 1) / 24
+    local size = math.floor(170 - (progress * 152))
+    local transparency = 0.997 - (progress * 0.057)
+    table.insert(glowSettings, {size, transparency})
+end
 
 for index, setting in ipairs(glowSettings) do
     local circle = create("Frame", {
@@ -3728,7 +3724,9 @@ RunService:BindToRenderStep(
                     glowCurrent = glowTarget
                 end
                 glowCurrent = glowCurrent:Lerp(glowTarget, 0.24)
-                glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y)
+                local glowX = math.clamp(glowCurrent.X + 26, 85, math.max(85, size.X - 85))
+                local glowY = math.clamp(glowCurrent.Y - 22, 85, math.max(85, size.Y - 85))
+                glow.Position = UDim2.fromOffset(glowX, glowY)
             end
 
             setGlow(inside)
