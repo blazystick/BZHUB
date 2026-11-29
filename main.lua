@@ -927,7 +927,9 @@ local function createCategory(name, text, y, isBottom)
 
     round(button, 10)
     button:SetAttribute("CategoryLabel", text)
-    createCategoryLogo(button, name)
+    if name ~= "Automation" then
+        createCategoryLogo(button, name)
+    end
 
     local indicator = create("Frame", {
         Name = "NeonIndicator",
@@ -2709,7 +2711,7 @@ function BZHUB_API.AddCategory(name, text, callback)
         ZIndex = 22
     }, content)
     if name == "Automation" then
-        button.Text = string.upper(text)
+        button.Text = "       " .. string.upper(text)
     end
     if name == "Upgrades" then
         button.Text = "    " .. string.upper(text)
