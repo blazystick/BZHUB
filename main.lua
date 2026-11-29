@@ -811,7 +811,7 @@ local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
         Position = UDim2.fromOffset(4, 5),
-        Size = UDim2.fromOffset(26, 28),
+        Size = UDim2.fromOffset(22, 24),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, parent)
@@ -834,8 +834,8 @@ local function createCategoryLogo(parent, categoryName)
 
     local halo = create("Frame", {
         Name = "Halo",
-        Position = UDim2.fromOffset(4, 4),
-        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.fromOffset(5, 6),
+        Size = UDim2.fromOffset(16, 16),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, logo)
@@ -851,7 +851,7 @@ local function createCategoryLogo(parent, categoryName)
         Text = glyph,
         TextColor3 = secondary,
         TextTransparency = 0.72,
-        TextSize = 22,
+        TextSize = 19,
         Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Center,
@@ -865,7 +865,7 @@ local function createCategoryLogo(parent, categoryName)
         BackgroundTransparency = 1,
         Text = glyph,
         TextColor3 = primary,
-        TextSize = 20,
+        TextSize = 18,
         Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Center,
@@ -886,7 +886,7 @@ local function createCategory(name, text, y, isBottom)
         Size = UDim2.new(1, 0, 0, 40),
         BackgroundColor3 = THEMES[theme].Category,
         BorderSizePixel = 0,
-        Text = (name == "Automation" and "          " or "       ") .. text,
+        Text = name == "Automation" and "" or ("       " .. text),
         TextColor3 = Color3.fromRGB(195, 205, 220),
         TextSize = 11,
         Font = Enum.Font.GothamMedium,
@@ -898,6 +898,25 @@ local function createCategory(name, text, y, isBottom)
     round(button, 10)
     button:SetAttribute("CategoryLabel", text)
     createCategoryLogo(button, name)
+
+    -- Give Automation a dedicated text label so its position is pixel-precise,
+    -- rather than relying on font-dependent whitespace inside TextButton.Text.
+    if name == "Automation" then
+        create("TextLabel", {
+            Name = "CategoryText",
+            Position = UDim2.fromOffset(45, 0),
+            Size = UDim2.new(1, -51, 1, 0),
+            BackgroundTransparency = 1,
+            Text = text,
+            TextColor3 = Color3.fromRGB(195, 205, 220),
+            TextSize = 11,
+            Font = Enum.Font.GothamMedium,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextWrapped = false,
+            ZIndex = 27
+        }, button)
+    end
 
     local indicator = create("Frame", {
         Name = "NeonIndicator",
