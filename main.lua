@@ -790,8 +790,8 @@ end
 local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
-        Position = UDim2.fromOffset(10, 10),
-        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.fromOffset(4, 11),
+        Size = UDim2.fromOffset(16, 16),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, parent)
@@ -873,7 +873,7 @@ local function createCategory(name, text, y, isBottom)
             isBottom and -44 or y
         ),
         Size = UDim2.new(1, 0, 0, 38),
-        BackgroundColor3 = Color3.fromRGB(12, 14, 18),
+        BackgroundColor3 = THEMES[theme].Category,
         BorderSizePixel = 0,
         Text = text,
         TextColor3 = Color3.fromRGB(195, 205, 220),
@@ -2159,7 +2159,10 @@ local function applyTheme(name)
     languagePanel.BackgroundColor3 = colors.Dark
 
     introTitle.TextColor3 = colors.Accent
+    introStroke.Color = colors.Accent
     progressFill.BackgroundColor3 = colors.Accent
+    brand.TextColor3 = colors.Text
+    statusText.TextColor3 = gameSupported and colors.Muted or Color3.fromRGB(235, 75, 75)
 
     detailStroke.Color = colors.Accent
     keybindStroke.Color = colors.Accent
@@ -2183,6 +2186,7 @@ local function applyTheme(name)
         button.BackgroundColor3 = selected
             and colors.Category
             or colors.Dark
+        button.TextColor3 = selected and colors.Text or colors.Muted
 
         local indicator = button:FindFirstChild("NeonIndicator")
 
