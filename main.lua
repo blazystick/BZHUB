@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local SUPPORTED_GAMES = {
     [120219252362013] = "Throw Food for Animals",
+    [95082159892680] = "+1 Speed Keyboard Escape | Candy & Chocolate",
 }
 
 local player = Players.LocalPlayer
