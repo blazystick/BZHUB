@@ -3615,6 +3615,7 @@ local hovering = false
 local glowTweens = {}
 local glowTarget = Vector2.zero
 local glowCurrent = Vector2.zero
+local lastGlowUpdate = os.clock()
 
 local function setGlow(state)
     if hovering == state then return end
@@ -3632,6 +3633,72 @@ local function setGlow(state)
         )
         table.insert(glowTweens, animation)
         animation:Play()
+    end
+end
+
+--==================================================
+-- HEIGHT-BASED POINTER SHADOWS
+--==================================================
+
+-- Shared by every category/page created through BZHUB_API, so game
+-- modules do not need their own shadow implementation.
+local shadowPlanes = {}
+local shadowPlaneSettings = {
+    {Name = "GuiBackground", Height = 1.5, ZIndex = 11, Blur = 1.00, Strength = 0.18},
+    {Name = "CategoryContent", Height = 5, ZIndex = 20, Blur = 1.18, Strength = 0.24},
+    {Name = "CategoryNames", Height = 4, ZIndex = 25, Blur = 0.82, Strength = 0.28},
+    {Name = "CategoryButtons", Height = 6, ZIndex = 24, Blur = 1.28, Strength = 0.32}
+}
+
+for _, planeInfo in ipairs(shadowPlaneSettings) do
+    local plane = create("Frame", {
+        Name = "PointerShadow_" .. planeInfo.Name,
+        Size = UDim2.fromOffset(150, 150),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ZIndex = planeInfo.ZIndex
+    }, main)
+
+    local layers = {}
+    for layerIndex = 1, 12 do
+        local progress = (layerIndex - 1) / 11
+        local diameter = math.floor((142 - progress * 112) * planeInfo.Blur)
+        local layer = create("Frame", {
+            Name = "ShadowSoftLayer_" .. layerIndex,
+            Size = UDim2.fromOffset(diameter, diameter),
+            Position = UDim2.fromScale(0.5, 0.5),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = planeInfo.ZIndex
+        }, plane)
+        round(layer, 100)
+        table.insert(layers, {
+            Frame = layer,
+            Transparency = math.clamp(0.995 - (progress * planeInfo.Strength), 0.72, 0.995)
+        })
+    end
+
+    table.insert(shadowPlanes, {
+        Frame = plane,
+        Layers = layers,
+        Height = planeInfo.Height,
+        Visible = false
+    })
+end
+
+local function setShadowPlanesVisible(state)
+    for _, plane in ipairs(shadowPlanes) do
+        if plane.Visible ~= state then
+            plane.Visible = state
+            for _, layer in ipairs(plane.Layers) do
+                tween(layer.Frame, 0.22, {
+                    BackgroundTransparency = state and layer.Transparency or 1
+                }, Enum.EasingStyle.Quint)
+            end
+        end
     end
 end
 
@@ -3705,10 +3772,13 @@ RunService:BindToRenderStep(
             end
         end
 
-        -- EXACT MOUSE POSITION
+        -- SMOOTH POINTER GLOW + HEIGHT-BASED SHADOW PROJECTION
+        local now = os.clock()
+        local deltaTime = math.clamp(now - lastGlowUpdate, 0, 0.1)
+        lastGlowUpdate = now
+
         if main.Visible and not minimized then
             local mouse = UserInputService:GetMouseLocation()
-
             local position = main.AbsolutePosition
             local size = main.AbsoluteSize
 
@@ -3723,15 +3793,28 @@ RunService:BindToRenderStep(
                 if glowCurrent == Vector2.zero then
                     glowCurrent = glowTarget
                 end
-                -- Keep the glow centered exactly under the actual pointer.
-                -- No smoothing or positional offset: neither should make it drift.
-                glowCurrent = glowTarget
+
+                -- Frame-rate independent easing gives the glow a fluid,
+                -- slightly floating follow instead of snapping to the cursor.
+                local smoothAlpha = 1 - math.exp(-deltaTime * 13)
+                glowCurrent = glowCurrent:Lerp(glowTarget, smoothAlpha)
                 glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y - 65)
+
+                for _, plane in ipairs(shadowPlanes) do
+                    -- Higher surfaces cast a more displaced shadow.
+                    local projectedOffset = plane.Height * 3
+                    plane.Frame.Position = UDim2.fromOffset(
+                        glowCurrent.X,
+                        glowCurrent.Y - projectedOffset
+                    )
+                end
             end
 
             setGlow(inside)
+            setShadowPlanesVisible(inside)
         else
             setGlow(false)
+            setShadowPlanesVisible(false)
         end
     end
 )
