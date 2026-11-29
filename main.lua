@@ -3667,77 +3667,6 @@ local function setGlow(state)
 end
 
 --==================================================
--- HEIGHT-BASED POINTER SHADOWS
---==================================================
-
--- Shared by every category/page created through BZHUB_API, so game
--- modules do not need their own shadow implementation.
-local shadowPlanes = {}
-local shadowPlaneSettings = {
-    -- Keep the projected shadow above its target surface; the previous
-    -- ZIndex values placed most planes underneath opaque UI frames.
-    {Name = "GuiBackground", Height = 1.5, ZIndex = 22, Blur = 1.10, Strength = 0.28},
-    {Name = "CategoryContent", Height = 5, ZIndex = 22, Blur = 1.22, Strength = 0.32},
-    {Name = "CategoryNames", Height = 4, ZIndex = 27, Blur = 0.92, Strength = 0.30},
-    {Name = "CategoryButtons", Height = 6, ZIndex = 27, Blur = 1.32, Strength = 0.34}
-}
-
-for _, planeInfo in ipairs(shadowPlaneSettings) do
-    local plane = create("Frame", {
-        Name = "PointerShadow_" .. planeInfo.Name,
-        Size = UDim2.fromOffset(150, 150),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = planeInfo.ZIndex
-    }, main)
-
-    local layers = {}
-    for layerIndex = 1, 12 do
-        local progress = (layerIndex - 1) / 11
-        local diameter = math.floor((148 - progress * 104) * planeInfo.Blur)
-        local layer = create("Frame", {
-            Name = "ShadowSoftLayer_" .. layerIndex,
-            Size = UDim2.fromOffset(diameter, diameter),
-            Position = UDim2.fromScale(0.5, 0.5),
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = planeInfo.ZIndex
-        }, plane)
-        round(layer, 100)
-        table.insert(layers, {
-            Frame = layer,
-            -- Strong inner core with a gradual fade toward the outside.
-            -- Previous values stayed around 97-99% transparent and were
-            -- effectively invisible on BZHUB's dark surfaces.
-            Transparency = math.clamp(0.84 - (progress * planeInfo.Strength), 0.52, 0.84)
-        })
-    end
-
-    table.insert(shadowPlanes, {
-        Frame = plane,
-        Layers = layers,
-        Height = planeInfo.Height,
-        Visible = false
-    })
-end
-
-local function setShadowPlanesVisible(state)
-    for _, plane in ipairs(shadowPlanes) do
-        if plane.Visible ~= state then
-            plane.Visible = state
-            for _, layer in ipairs(plane.Layers) do
-                tween(layer.Frame, 0.22, {
-                    BackgroundTransparency = state and layer.Transparency or 1
-                }, Enum.EasingStyle.Quint)
-            end
-        end
-    end
-end
-
---==================================================
 -- RENDER LOOP
 --==================================================
 
@@ -3807,7 +3736,7 @@ RunService:BindToRenderStep(
             end
         end
 
-        -- SMOOTH POINTER GLOW + HEIGHT-BASED SHADOW PROJECTION
+        -- SMOOTH POINTER GLOW
         local now = os.clock()
         local deltaTime = math.clamp(now - lastGlowUpdate, 0, 0.1)
         lastGlowUpdate = now
@@ -3835,21 +3764,11 @@ RunService:BindToRenderStep(
                 glowCurrent = glowCurrent:Lerp(glowTarget, smoothAlpha)
                 glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y - 65)
 
-                for _, plane in ipairs(shadowPlanes) do
-                    -- Higher surfaces cast a more displaced shadow.
-                    local projectedOffset = plane.Height * 3
-                    plane.Frame.Position = UDim2.fromOffset(
-                        glowCurrent.X,
-                        glowCurrent.Y - projectedOffset
-                    )
-                end
             end
 
             setGlow(inside)
-            setShadowPlanesVisible(inside)
         else
             setGlow(false)
-            setShadowPlanesVisible(false)
         end
     end
 )
