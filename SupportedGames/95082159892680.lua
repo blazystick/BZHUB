@@ -592,8 +592,8 @@ function GameModule.Register(api)
         setSpeed(1)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
-        modeRow.Visible = false
-        card.Size = UDim2.new(1, -36, 0, 210)
+        modeRow.Visible = true
+        card.Size = UDim2.new(1, -36, 0, 280)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
