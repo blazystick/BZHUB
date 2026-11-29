@@ -627,7 +627,7 @@ function GameModule.Register(api)
             mainState.Text = enabled and "ON" or "OFF"
             mainState.BackgroundColor3 = enabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(65, 70, 80)
             mainToggle.BackgroundColor3 = enabled and Color3.fromRGB(24, 43, 49) or cardColor
-            animateOptions(not enabled)
+            animateOptions(enabled)
 
             if enabled then
                 status.Text = teleportEnabled and "Auto Teleport mode selected." or "Speed Boost mode selected."
