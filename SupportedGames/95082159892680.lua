@@ -10,12 +10,12 @@ function GameModule.Register(api)
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
 
-        local accent = Color3.fromRGB(75, 174, 255)
-        local panelColor = Color3.fromRGB(13, 17, 25)
-        local cardColor = Color3.fromRGB(20, 26, 37)
+        local accent = Color3.fromRGB(91, 190, 255)
+        local panelColor = Color3.fromRGB(16, 21, 32)
+        local cardColor = Color3.fromRGB(23, 31, 45)
         local textColor = Color3.fromRGB(235, 240, 250)
         local mutedColor = Color3.fromRGB(145, 155, 170)
-        local borderColor = Color3.fromRGB(48, 61, 80)
+        local borderColor = Color3.fromRGB(61, 79, 104)
 
         local function make(className, properties, parent)
             local object = Instance.new(className)
@@ -109,13 +109,13 @@ function GameModule.Register(api)
         local options = make("Frame", {
             Name = "FarmOptions",
             Position = UDim2.fromOffset(14, 68),
-            Size = UDim2.new(1, -28, 0, 198),
+            Size = UDim2.new(1, -28, 0, 222),
             BackgroundTransparency = 1
         }, card)
 
         local speedRow = make("Frame", {
             Name = "SpeedBoostRow",
-            Size = UDim2.new(1, -136, 0, 88),
+            Size = UDim2.new(1, -138, 0, 88),
             BackgroundColor3 = cardColor,
             BorderSizePixel = 0
         }, options)
@@ -129,13 +129,13 @@ function GameModule.Register(api)
         local worldButton = make("TextButton", {
             Name = "WorldSelector",
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -126, 0, 0),
+            Position = UDim2.new(1, 0, 0, 0),
             Size = UDim2.fromOffset(126, 88),
-            BackgroundColor3 = Color3.fromRGB(31, 40, 55),
+            BackgroundColor3 = Color3.fromRGB(35, 58, 82),
             BorderSizePixel = 0,
             AutoButtonColor = false,
             Font = Enum.Font.GothamSemibold,
-            Text = "SELECT WIN  v",
+            Text = "SELECT WORLD  v",
             TextColor3 = textColor,
             TextSize = 11,
             TextWrapped = true
@@ -176,9 +176,9 @@ function GameModule.Register(api)
 
         local modeRow = make("Frame", {
             Name = "MovementModeRow",
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, -136, 0, 88),
-            BackgroundColor3 = cardColor,
+            Position = UDim2.fromOffset(0, 100),
+            Size = UDim2.new(1, 0, 0, 42),
+            BackgroundColor3 = Color3.fromRGB(29, 37, 52),
             BorderSizePixel = 0
         }, options)
         corner(modeRow, 9)
@@ -191,7 +191,7 @@ function GameModule.Register(api)
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -12, 0.5, 0),
             Size = UDim2.fromOffset(48, 25),
-            BackgroundColor3 = Color3.fromRGB(55, 61, 73),
+            BackgroundColor3 = Color3.fromRGB(72, 83, 105),
             BorderSizePixel = 0
         }, modeRow)
         corner(autoTeleportTrack, 13)
@@ -216,7 +216,7 @@ function GameModule.Register(api)
         }, autoTeleportTrack)
 
         local status = makeLabel(options, "FarmStatus", "Farm is disabled.",
-            UDim2.fromOffset(3, 160), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
+            UDim2.fromOffset(3, 150), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
 
         local farmEnabled = false
         local teleportEnabled = false
@@ -260,7 +260,7 @@ function GameModule.Register(api)
             Name = "WorldPickerPanel",
             Position = UDim2.fromOffset(0, 0),
             Size = UDim2.fromOffset(286, 430),
-            BackgroundColor3 = panelColor,
+            BackgroundColor3 = Color3.fromRGB(17, 24, 36),
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 20
@@ -414,12 +414,12 @@ function GameModule.Register(api)
 
         local function updateMode()
             speedRow.Visible = not teleportEnabled
-            modeRow.Visible = teleportEnabled
-            modeRow.Position = UDim2.fromOffset(0, 0)
-            status.Position = UDim2.fromOffset(3, 98)
+            modeRow.Visible = true
+            modeRow.Position = UDim2.fromOffset(0, 100)
+            status.Position = UDim2.fromOffset(3, 150)
             TweenService:Create(autoTeleportTrack,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                    BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(55, 61, 73)
+                    BackgroundColor3 = teleportEnabled and Color3.fromRGB(35, 170, 125) or Color3.fromRGB(72, 83, 105)
                 }):Play()
             TweenService:Create(autoTeleportKnob,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
