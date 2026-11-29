@@ -887,6 +887,7 @@ local function createCategory(name, text, y, isBottom)
         BackgroundColor3 = THEMES[theme].Category,
         BorderSizePixel = 0,
         Text = name == "Automation" and "" or ("       " .. text),
+        TextTransparency = name == "Automation" and 1 or 0,
         TextColor3 = Color3.fromRGB(195, 205, 220),
         TextSize = 11,
         Font = Enum.Font.GothamMedium,
@@ -904,8 +905,8 @@ local function createCategory(name, text, y, isBottom)
     if name == "Automation" then
         create("TextLabel", {
             Name = "CategoryText",
-            Position = UDim2.fromOffset(34, 0),
-            Size = UDim2.new(1, -40, 1, 0),
+            Position = UDim2.fromOffset(31, 0),
+            Size = UDim2.new(1, -37, 1, 0),
             BackgroundTransparency = 1,
             Text = text,
             TextColor3 = Color3.fromRGB(195, 205, 220),
@@ -2596,6 +2597,7 @@ local function selectCategory(name)
                 label.Text = string.upper(categoryLabel)
             end
             button.Text = ""
+            button.TextTransparency = 1
         else
             button.Text = (selected and "          " or "       ") .. categoryLabel
         end
@@ -2715,6 +2717,7 @@ function BZHUB_API.AddCategory(name, text, callback)
             categoryText.Text = string.upper(text)
         end
         button.Text = ""
+        button.TextTransparency = 1
     end
     if name == "Upgrades" then
         button.Text = "    " .. string.upper(text)
