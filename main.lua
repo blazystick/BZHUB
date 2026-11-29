@@ -806,7 +806,7 @@ local function updateCategoryLogoColors()
         local logo = button:FindFirstChild("CategoryLogo")
         if logo then
             for _, part in ipairs(logo:GetDescendants()) do
-                if part.Name == "LogoPart" then
+                if part:GetAttribute("LogoColorIndex") then
                     local colorIndex = part:GetAttribute("LogoColorIndex") or 1
                     part.BackgroundColor3 = coloredCategoryLogos
                         and palette[((colorIndex - 1) % #palette) + 1]
