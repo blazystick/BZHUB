@@ -832,81 +832,91 @@ local function createCategoryLogo(parent, categoryName)
     }, parent)
 
     local colors = THEMES[theme]
-    local logoPalette = {colors.Accent, colors.Secondary, colors.Tertiary}
-    local function part(name, position, size, rotation, radius)
-        local colorIndex = (#logo:GetChildren() % #logoPalette) + 1
+    local palette = {colors.Accent, colors.Secondary, colors.Tertiary}
+    local function part(name, x, y, w, h, rotation, radius, colorIndex)
+        local index = colorIndex or ((#logo:GetChildren() % #palette) + 1)
         local item = create("Frame", {
             Name = name,
-            Position = position,
-            Size = size,
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h),
             Rotation = rotation or 0,
-            BackgroundColor3 = coloredCategoryLogos and logoPalette[colorIndex] or LOGO_NEUTRAL,
+            BackgroundColor3 = coloredCategoryLogos and palette[index] or LOGO_NEUTRAL,
             BorderSizePixel = 0,
             ZIndex = 30
         }, logo)
-        item:SetAttribute("LogoColorIndex", colorIndex)
+        item:SetAttribute("LogoColorIndex", index)
         if radius then round(item, radius) end
         return item
     end
-
-    if categoryName == "Home" then
-        part("RoofLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(9, 2), -42, 2)
-        part("RoofRight", UDim2.fromOffset(8, 5), UDim2.fromOffset(9, 2), 42, 2)
-        part("House", UDim2.fromOffset(4, 8), UDim2.fromOffset(11, 8), 0, 2)
-        part("Door", UDim2.fromOffset(8, 11), UDim2.fromOffset(3, 5), 0, 1).BackgroundColor3 = colors.Dark
-    elseif categoryName == "Information" then
-        local ring = create("Frame", {
-            Name = "LogoStroke",
-            Position = UDim2.fromOffset(2, 2),
-            Size = UDim2.fromOffset(14, 14),
-            BackgroundTransparency = 1,
+    local function ring(name, x, y, w, h, thickness, colorIndex)
+        local holder = create("Frame", {
+            Name = name, Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
             ZIndex = 30
         }, logo)
-        round(ring, 10)
-        stroke(ring, coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL, 1.7)
-        part("InfoDot", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 2), 0, 2)
-        part("InfoStem", UDim2.fromOffset(8, 8), UDim2.fromOffset(2, 6), 0, 2)
-    elseif categoryName == "Settings" then
-        -- Three adjustment sliders: a clearer settings symbol than the tiny gear.
-        part("SliderTrack1", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 2), 0, 2)
-        part("SliderTrack2", UDim2.fromOffset(2, 9), UDim2.fromOffset(14, 2), 0, 2)
-        part("SliderTrack3", UDim2.fromOffset(2, 14), UDim2.fromOffset(14, 2), 0, 2)
-        part("SliderKnob1", UDim2.fromOffset(5, 2), UDim2.fromOffset(4, 6), 0, 2)
-        part("SliderKnob2", UDim2.fromOffset(10, 7), UDim2.fromOffset(4, 6), 0, 2)
-        part("SliderKnob3", UDim2.fromOffset(4, 12), UDim2.fromOffset(4, 6), 0, 2)
-    elseif categoryName == "Automation" then
-        -- Connected nodes with a central control point.
-        part("AutoWireH", UDim2.fromOffset(3, 8), UDim2.fromOffset(12, 2), 0, 2)
-        part("AutoWireV", UDim2.fromOffset(8, 3), UDim2.fromOffset(2, 12), 0, 2)
-        part("AutoNodeTop", UDim2.fromOffset(6, 1), UDim2.fromOffset(6, 6), 0, 6)
-        part("AutoNodeLeft", UDim2.fromOffset(1, 6), UDim2.fromOffset(6, 6), 0, 6)
-        part("AutoNodeRight", UDim2.fromOffset(11, 6), UDim2.fromOffset(6, 6), 0, 6)
-        part("AutoNodeBottom", UDim2.fromOffset(6, 11), UDim2.fromOffset(6, 6), 0, 6)
-    elseif categoryName == "Upgrades" then
-        part("UpgradeStem", UDim2.fromOffset(8, 6), UDim2.fromOffset(2, 10), 0, 2)
-        part("UpgradeLeft", UDim2.fromOffset(3, 4), UDim2.fromOffset(7, 2), 45, 2)
-        part("UpgradeRight", UDim2.fromOffset(8, 4), UDim2.fromOffset(7, 2), -45, 2)
-        part("UpgradeBase", UDim2.fromOffset(4, 15), UDim2.fromOffset(10, 2), 0, 2)
-    elseif categoryName == "Dashboard" then
-        part("GaugeArcLeft", UDim2.fromOffset(3, 6), UDim2.fromOffset(2, 8), -25, 2)
-        part("GaugeArcTop", UDim2.fromOffset(5, 3), UDim2.fromOffset(8, 2), 0, 2)
-        part("GaugeArcRight", UDim2.fromOffset(13, 6), UDim2.fromOffset(2, 8), 25, 2)
-        part("GaugeBase", UDim2.fromOffset(3, 13), UDim2.fromOffset(12, 2), 0, 2)
-        part("GaugeNeedle", UDim2.fromOffset(9, 6), UDim2.fromOffset(2, 7), 28, 2)
-    elseif categoryName == "EVENT" then
-        -- Calendar page with binding rings and a highlighted event marker.
-        part("CalendarBody", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 12), 0, 3)
-        part("CalendarTop", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 3), 0, 2)
-        part("CalendarRingL", UDim2.fromOffset(5, 1), UDim2.fromOffset(2, 5), 0, 2)
-        part("CalendarRingR", UDim2.fromOffset(11, 1), UDim2.fromOffset(2, 5), 0, 2)
-        part("EventMark", UDim2.fromOffset(7, 9), UDim2.fromOffset(4, 4), 45, 1)
-    else
-        part("GenericTop", UDim2.fromOffset(5, 1), UDim2.fromOffset(8, 2), 0, 2)
-        part("GenericLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(2, 8), 0, 2)
-        part("GenericRight", UDim2.fromOffset(14, 5), UDim2.fromOffset(2, 8), 0, 2)
-        part("GenericBottom", UDim2.fromOffset(5, 15), UDim2.fromOffset(8, 2), 0, 2)
+        round(holder, 20)
+        local index = colorIndex or 1
+        stroke(holder, coloredCategoryLogos and palette[index] or LOGO_NEUTRAL, thickness or 2)
+        holder:SetAttribute("LogoColorIndex", index)
+        return holder
     end
 
+    if categoryName == "Home" then
+        -- Minimal house silhouette with a contrasting doorway.
+        part("Roof", 2, 3, 16, 3, 0, 2, 2)
+        part("RoofLeft", 1, 5, 10, 2, -43, 2, 1)
+        part("RoofRight", 9, 5, 10, 2, 43, 2, 1)
+        part("HouseBody", 4, 9, 12, 9, 0, 2, 2)
+        part("Door", 9, 12, 3, 6, 0, 1, 3)
+    elseif categoryName == "Information" then
+        ring("InfoCircle", 2, 2, 16, 16, 2, 2)
+        part("InfoDot", 9, 5, 2, 2, 0, 2, 1)
+        part("InfoLine", 9, 9, 2, 6, 0, 2, 1)
+    elseif categoryName == "Settings" then
+        -- Gear icon: eight teeth around a clear central hub.
+        part("GearTop", 8, 1, 4, 5, 0, 1, 2)
+        part("GearBottom", 8, 14, 4, 5, 0, 1, 2)
+        part("GearLeft", 1, 8, 5, 4, 0, 1, 2)
+        part("GearRight", 14, 8, 5, 4, 0, 1, 2)
+        part("GearDiagonalA", 3, 3, 5, 4, -45, 1, 1)
+        part("GearDiagonalB", 12, 3, 5, 4, 45, 1, 1)
+        part("GearDiagonalC", 3, 13, 5, 4, 45, 1, 1)
+        part("GearDiagonalD", 12, 13, 5, 4, -45, 1, 1)
+        ring("GearHub", 6, 6, 8, 8, 2, 3)
+    elseif categoryName == "Automation" then
+        -- Flow path with a distinct start, decision and output node.
+        part("FlowLineTop", 5, 3, 10, 2, 0, 2, 2)
+        part("FlowLineStem", 9, 3, 2, 13, 0, 2, 2)
+        part("FlowLineBottom", 9, 14, 8, 2, 0, 2, 2)
+        ring("FlowStart", 1, 1, 7, 7, 2, 1)
+        ring("FlowDecision", 7, 7, 7, 7, 2, 3)
+        ring("FlowEnd", 13, 12, 6, 6, 2, 1)
+    elseif categoryName == "Upgrades" then
+        -- Upward arrow over a solid upgrade base.
+        part("UpgradeShaft", 9, 5, 3, 11, 0, 2, 2)
+        part("UpgradeArrowL", 3, 7, 9, 3, -45, 2, 1)
+        part("UpgradeArrowR", 9, 7, 9, 3, 45, 2, 1)
+        part("UpgradeBase", 4, 16, 12, 2, 0, 2, 3)
+    elseif categoryName == "Dashboard" then
+        -- Three rising metric bars and a baseline.
+        part("MetricBar1", 3, 11, 4, 6, 0, 1, 1)
+        part("MetricBar2", 8, 7, 4, 10, 0, 1, 2)
+        part("MetricBar3", 13, 3, 4, 14, 0, 1, 3)
+        part("MetricBase", 2, 18, 16, 2, 0, 2, 1)
+    elseif categoryName == "EVENT" then
+        -- Event ticket with a prominent star-like date marker.
+        part("TicketBody", 2, 4, 16, 13, 0, 3, 2)
+        part("TicketTopLine", 5, 7, 10, 2, 0, 2, 1)
+        part("TicketDate1", 5, 11, 3, 2, 0, 2, 1)
+        part("TicketDate2", 10, 11, 3, 2, 0, 2, 3)
+        part("TicketNotch", 9, 4, 2, 13, 0, 2, 3)
+    else
+        -- Generic category mark: clean four-point sparkle.
+        part("SparkleV", 9, 2, 2, 16, 0, 2, 2)
+        part("SparkleH", 2, 9, 16, 2, 0, 2, 1)
+        part("SparkleDiagA", 5, 5, 10, 2, 45, 2, 3)
+        part("SparkleDiagB", 5, 13, 10, 2, -45, 2, 3)
+    end
     return logo
 end
 
