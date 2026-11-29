@@ -68,7 +68,7 @@ function GameModule.Register(api)
             Size = UDim2.new(1, -36, 0, 280),
             BackgroundColor3 = panelColor,
             BorderSizePixel = 0,
-            ClipsDescendants = true
+            ClipsDescendants = false
         }, page)
         corner(card, 12)
         outline(card, 0.18)
@@ -81,9 +81,13 @@ function GameModule.Register(api)
             BorderSizePixel = 0,
             AutoButtonColor = false,
             Text = "",
+            ZIndex = 10
         }, card)
         corner(mainToggle, 9)
         outline(mainToggle, 0.35)
+        for _, child in ipairs(mainToggle:GetDescendants()) do
+            if child:IsA("GuiObject") then child.ZIndex = 11 end
+        end
 
         makeLabel(mainToggle, "ToggleTitle", "AUTO FARM WINS",
             UDim2.fromOffset(13, 0), UDim2.new(1, -75, 1, 0), 13, textColor, true)
@@ -484,11 +488,7 @@ function GameModule.Register(api)
 
             if not show then
                 task.delay(duration, function()
-                    if not farmEnabled then
-                        options.Visible = true
-                    else
-                        options.Visible = false
-                    end
+                    options.Visible = farmEnabled
                 end)
             end
         end
@@ -551,6 +551,7 @@ function GameModule.Register(api)
 
         setSpeed(1)
         options.Visible = true
+        options.Position = UDim2.fromOffset(14, 68)
         card.Size = UDim2.new(1, -36, 0, 280)
 
         page.AncestryChanged:Connect(function(_, parent)
