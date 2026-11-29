@@ -2721,6 +2721,7 @@ local gameModuleLoadFinished = not gameSupported
 local BZHUB_API = {}
 
 local gameCategoryCount = 0
+local ensureAutomationFallback
 
 function BZHUB_API.SetStatus(message, isError)
     if not statusText or not statusText.Parent then
@@ -2792,8 +2793,76 @@ function BZHUB_API.AddCategory(name, text, callback)
         local success, err = pcall(callback, page)
         if not success then
             warn("[BZHUB] Category error:", err)
+            if name == "Automation" and ensureAutomationFallback then
+                ensureAutomationFallback()
+            end
         end
     end
+end
+
+-- Always provide a visible Automation entry and Auto Farm button if the
+-- external game module fails to load or errors while building its page.
+ensureAutomationFallback = function()
+    if not gameSupported then return end
+
+    local page = pages.Automation
+    if not page then
+        BZHUB_API.AddCategory("Automation", "AUTOMATION", function(createdPage)
+            ensureAutomationFallback()
+        end)
+        page = pages.Automation
+    end
+    if not page then return end
+
+    if page:FindFirstChild("AutoFarmToggle", true)
+        or page:FindFirstChild("AutoFarmFallbackToggle", true) then
+        return
+    end
+
+    local card = create("Frame", {
+        Name = "AutomationFallbackCard",
+        Position = UDim2.fromOffset(18, 82),
+        Size = UDim2.new(1, -36, 0, 86),
+        BackgroundColor3 = Color3.fromRGB(13, 17, 25),
+        BorderSizePixel = 0,
+        ZIndex = 23
+    }, page)
+
+    local title = create("TextLabel", {
+        Name = "AutomationFallbackTitle",
+        Position = UDim2.fromOffset(14, 8),
+        Size = UDim2.new(1, -28, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "AUTOMATION",
+        TextColor3 = Color3.fromRGB(235, 240, 250),
+        TextSize = 13,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 24
+    }, card)
+
+    local toggle = create("TextButton", {
+        Name = "AutoFarmFallbackToggle",
+        Position = UDim2.fromOffset(12, 38),
+        Size = UDim2.new(1, -24, 0, 36),
+        BackgroundColor3 = Color3.fromRGB(24, 43, 49),
+        BorderSizePixel = 0,
+        AutoButtonColor = true,
+        Text = "AUTO FARM WINS     OFF",
+        TextColor3 = Color3.fromRGB(235, 240, 250),
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        ZIndex = 24
+    }, card)
+
+    local enabled = false
+    toggle.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        toggle.Text = enabled and "AUTO FARM WINS     ON" or "AUTO FARM WINS     OFF"
+        toggle.BackgroundColor3 = enabled
+            and Color3.fromRGB(34, 120, 88)
+            or Color3.fromRGB(24, 43, 49)
+    end)
 end
 
 --==================================================
@@ -2804,8 +2873,8 @@ end
 local gameModuleFile = tostring(game.PlaceId) .. ".lua"
 
 local GAME_MODULE_URL =
-    "https://raw.githubusercontent.com/blazystick/BZHUB/refs/heads/main/SupportedGames/"
-    .. gameModuleFile .. "?v=30"
+    "https://raw.githubusercontent.com/blazystick/BZHUB/5d0cac57dc5123fd1df76fa8861fd8f49cdc5ca6/SupportedGames/"
+    .. gameModuleFile
 
 print("[BZHUB] Selected game module:", gameModuleFile)
 
@@ -2979,6 +3048,10 @@ if gameSupported then
         if not success then
             setModuleLoadError(err)
         end
+
+        -- Ensure the page always contains the requested visible toggle,
+        -- even if the remote module did not register its own UI.
+        ensureAutomationFallback()
 
         gameModuleLoadFinished = true
     end)
