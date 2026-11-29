@@ -2316,7 +2316,7 @@ local function applyTheme(name)
     ACCENT = colors.Accent
 
     -- Keep the pointer glow softly multicolored and theme-aware.
-    for _, data in ipairs(glowLayers) do
+    for _, data in ipairs(glowLayers or {}) do
         if data.Gradient then
             data.Gradient.Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0, colors.Accent),
@@ -3532,7 +3532,7 @@ local glow = create("Frame", {
     ZIndex = 27
 }, main)
 
-glowLayers = {}
+glowLayers = glowLayers or {}
 local glowSettings = {
     {260, 0.992},
     {232, 0.989},
@@ -3585,7 +3585,7 @@ local function setGlow(state)
     end
     table.clear(glowTweens)
 
-    for _, data in ipairs(glowLayers) do
+    for _, data in ipairs(glowLayers or {}) do
         local animation = TweenService:Create(
             data.Frame,
             TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
