@@ -115,7 +115,7 @@ function GameModule.Register(api)
 
         local speedRow = make("Frame", {
             Name = "SpeedBoostRow",
-            Size = UDim2.new(1, 0, 0, 88),
+            Size = UDim2.new(1, -136, 0, 88),
             BackgroundColor3 = cardColor,
             BorderSizePixel = 0
         }, options)
@@ -129,23 +129,24 @@ function GameModule.Register(api)
         local worldButton = make("TextButton", {
             Name = "WorldSelector",
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -10, 0, 12),
-            Size = UDim2.fromOffset(122, 28),
+            Position = UDim2.new(1, -126, 0, 0),
+            Size = UDim2.fromOffset(126, 88),
             BackgroundColor3 = Color3.fromRGB(31, 40, 55),
             BorderSizePixel = 0,
             AutoButtonColor = false,
             Font = Enum.Font.GothamSemibold,
-            Text = "Select World  v",
+            Text = "SELECT WIN  v",
             TextColor3 = textColor,
-            TextSize = 10
-        }, speedRow)
+            TextSize = 11,
+            TextWrapped = true
+        }, options)
         corner(worldButton, 7)
         outline(worldButton, 0.4)
 
         local sliderTrack = make("Frame", {
             Name = "SpeedTrack",
             Position = UDim2.fromOffset(12, 62),
-            Size = UDim2.new(1, -88, 0, 6),
+            Size = UDim2.new(1, -24, 0, 6),
             BackgroundColor3 = Color3.fromRGB(49, 57, 71),
             BorderSizePixel = 0
         }, speedRow)
@@ -175,18 +176,15 @@ function GameModule.Register(api)
 
         local modeRow = make("Frame", {
             Name = "MovementModeRow",
-            Position = UDim2.fromOffset(0, 98),
-            Size = UDim2.new(1, 0, 0, 54),
+            Position = UDim2.fromOffset(0, 0),
+            Size = UDim2.new(1, -136, 0, 88),
             BackgroundColor3 = cardColor,
             BorderSizePixel = 0
         }, options)
         corner(modeRow, 9)
 
-        makeLabel(modeRow, "ModeTitle", "MOVEMENT MODE",
-            UDim2.fromOffset(12, 0), UDim2.new(1, -130, 1, 0), 11, textColor, true)
-
         makeLabel(modeRow, "AutoTeleportTitle", "AUTO TELEPORT",
-            UDim2.fromOffset(12, 0), UDim2.new(1, -90, 1, 0), 11, textColor, true)
+            UDim2.fromOffset(12, 0), UDim2.new(1, -75, 1, 0), 12, textColor, true)
 
         local autoTeleportTrack = make("Frame", {
             Name = "AutoTeleportSwitch",
@@ -258,27 +256,14 @@ function GameModule.Register(api)
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling
         }, playerGui)
 
-        local pickerBackdrop = make("TextButton", {
-            Name = "Backdrop",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 0.45,
-            BorderSizePixel = 0,
-            Text = "",
-            AutoButtonColor = false,
-            Visible = false,
-            ZIndex = 1
-        }, pickerGui)
-
         local picker = make("Frame", {
             Name = "WorldPickerPanel",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(300, 340),
+            Position = UDim2.fromOffset(0, 0),
+            Size = UDim2.fromOffset(286, 430),
             BackgroundColor3 = panelColor,
             BorderSizePixel = 0,
             Visible = false,
-            ZIndex = 2
+            ZIndex = 20
         }, pickerGui)
         corner(picker, 13)
         outline(picker, 0.12)
@@ -297,7 +282,7 @@ function GameModule.Register(api)
             Font = Enum.Font.GothamBold,
             TextSize = 11,
             TextColor3 = mutedColor,
-            ZIndex = 3
+            ZIndex = 21
         }, picker)
         corner(closePicker, 7)
 
@@ -311,91 +296,94 @@ function GameModule.Register(api)
             ScrollBarImageColor3 = accent,
             CanvasSize = UDim2.fromOffset(0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ZIndex = 3
+            ZIndex = 21
         }, picker)
         make("UIListLayout", {
-            Padding = UDim.new(0, 7),
+            Padding = UDim.new(0, 6),
             SortOrder = Enum.SortOrder.LayoutOrder
         }, worldList)
 
-        -- Win gates supplied for the three known worlds.
-        -- Keeping this data explicit makes the picker reliable even when
-        -- the game's map folders use non-obvious names.
+        -- All individual win gates grouped under their actual world.
         local WORLD_WINS = {
-            ["World 1"] = {
-                "1", "3", "10", "20", "50", "100", "150", "300",
-                "500", "1k", "2.5k", "10k", "50k", "150k"
-            },
-            ["World 2"] = {
-                "250k", "400k", "600k", "1M", "1.5M", "2.5M", "4M",
-                "6M", "10M", "15M", "20M", "25M", "40M", "60M", "100M"
-            },
-            ["World 3"] = {
-                "300M", "500M", "800M", "1.25B", "2B", "5.5B", "8.5B",
-                "16B", "25B", "40B", "65B", "100B", "200B"
-            }
+            ["World 1"] = {"1","3","10","20","50","100","150","300","500","1000","2500","10k","50k","150k"},
+            ["World 2"] = {"250k","400k","600k","1M","1.5M","2.5M","4M","6M","10M","15M","20M","25M","40M","60M","100M"},
+            ["World 3"] = {"300M","500M","800M","1.25B","2B","5.5B","8.5B","16B","25B","40B","65B","100B","200B"}
         }
 
-        local function listWorlds()
-            return {"World 1", "World 2", "World 3"}
+        local function updatePickerPosition()
+            if not picker.Visible or not page.Parent then return end
+            local camera = workspace.CurrentCamera
+            local viewport = camera and camera.ViewportSize or Vector2.new(1920, 1080)
+            local pagePos, pageSize = page.AbsolutePosition, page.AbsoluteSize
+            local x = pagePos.X + pageSize.X + 12
+            if x + picker.AbsoluteSize.X > viewport.X - 8 then
+                x = pagePos.X - picker.AbsoluteSize.X - 12
+            end
+            x = math.clamp(x, 8, math.max(8, viewport.X - picker.AbsoluteSize.X - 8))
+            local y = math.clamp(pagePos.Y + 82, 8, math.max(8, viewport.Y - picker.AbsoluteSize.Y - 8))
+            picker.Position = UDim2.fromOffset(x, y)
         end
 
+        local pickerFollowConnection
         local function refreshWorlds()
             for _, child in ipairs(worldList:GetChildren()) do
-                if child:IsA("TextButton") then child:Destroy() end
+                if child:IsA("TextButton") or child:IsA("TextLabel") then child:Destroy() end
             end
 
-            local worlds = listWorlds()
-            if #worlds == 0 then
-                local empty = makeLabel(worldList, "EmptyWorlds",
-                    "No worlds detected in the current game.", UDim2.fromOffset(4, 4),
-                    UDim2.new(1, -8, 0, 42), 11, mutedColor, false)
-                empty.TextWrapped = true
-                empty.ZIndex = 4
-                return
-            end
+            local order = 0
+            for worldName, wins in pairs(WORLD_WINS) do
+                local worldIndex = tonumber(string.match(worldName, "%d+")) or 0
+                order += 1
+                local heading = makeLabel(worldList, "Heading_" .. worldIndex, worldName:upper(),
+                    UDim2.fromOffset(4, 0), UDim2.new(1, -8, 0, 25), 11, accent, true)
+                heading.LayoutOrder = worldIndex * 100
+                heading.ZIndex = 22
 
-            for index, worldName in ipairs(worlds) do
-                local item = make("TextButton", {
-                    Name = "World_" .. index,
-                    Size = UDim2.new(1, -4, 0, 36),
-                    BackgroundColor3 = selectedWorld == worldName and Color3.fromRGB(34, 66, 91) or cardColor,
-                    BorderSizePixel = 0,
-                    AutoButtonColor = false,
-                    Font = Enum.Font.GothamSemibold,
-                    Text = worldName .. "   ·   " .. tostring(#(WORLD_WINS[worldName] or {})) .. " wins",
-                    TextColor3 = textColor,
-                    TextSize = 11,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    ZIndex = 4
-                }, worldList)
-                corner(item, 7)
-                make("UIPadding", {PaddingLeft = UDim.new(0, 11)}, item)
-                item.MouseButton1Click:Connect(function()
-                    selectedWorld = worldName
-                    updateWorldButton()
-                    picker.Visible = false
-                    pickerBackdrop.Visible = false
-                    refreshWorlds()
-                end)
+                for index, win in ipairs(wins) do
+                    local item = make("TextButton", {
+                        Name = "World" .. worldIndex .. "_Win_" .. index,
+                        Size = UDim2.new(1, -4, 0, 30),
+                        BackgroundColor3 = selectedWorld == ("[ " .. worldName .. " ] Win: " .. win) and Color3.fromRGB(34, 66, 91) or cardColor,
+                        BorderSizePixel = 0,
+                        AutoButtonColor = false,
+                        Font = Enum.Font.GothamSemibold,
+                        Text = "[ " .. worldName .. " ]  Win: " .. win,
+                        TextColor3 = textColor,
+                        TextSize = 10,
+                        ZIndex = 22,
+                        LayoutOrder = worldIndex * 100 + index
+                    }, worldList)
+                    corner(item, 7)
+                    item.MouseButton1Click:Connect(function()
+                        selectedWorld = "[ " .. worldName .. " ] Win: " .. win
+                        worldButton.Text = selectedWorld
+                        for _, entry in ipairs(worldList:GetChildren()) do
+                            if entry:IsA("TextButton") then
+                                entry.BackgroundColor3 = entry == item and Color3.fromRGB(34, 66, 91) or cardColor
+                            end
+                        end
+                    end)
+                end
             end
         end
 
         local function setPickerVisible(visible)
             picker.Visible = visible
-            pickerBackdrop.Visible = visible
             if visible then
                 refreshWorlds()
+                updatePickerPosition()
+                if pickerFollowConnection then pickerFollowConnection:Disconnect() end
+                pickerFollowConnection = RunService.RenderStepped:Connect(updatePickerPosition)
+            elseif pickerFollowConnection then
+                pickerFollowConnection:Disconnect()
+                pickerFollowConnection = nil
             end
         end
 
         worldButton.MouseButton1Click:Connect(function()
-            if options.Visible and speedRow.Visible then
-                setPickerVisible(true)
-            end
+            if options.Visible then setPickerVisible(not picker.Visible) end
         end)
         closePicker.MouseButton1Click:Connect(function() setPickerVisible(false) end)
-        pickerBackdrop.MouseButton1Click:Connect(function() setPickerVisible(false) end)
 
         local function stopSpeedBoost()
             if speedConnection then
@@ -426,8 +414,9 @@ function GameModule.Register(api)
 
         local function updateMode()
             speedRow.Visible = not teleportEnabled
-            modeRow.Position = teleportEnabled and UDim2.fromOffset(0, 68) or UDim2.fromOffset(0, 98)
-            status.Position = teleportEnabled and UDim2.fromOffset(3, 130) or UDim2.fromOffset(3, 160)
+            modeRow.Visible = teleportEnabled
+            modeRow.Position = UDim2.fromOffset(0, 0)
+            status.Position = UDim2.fromOffset(3, 98)
             TweenService:Create(autoTeleportTrack,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                     BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(55, 61, 73)
@@ -603,12 +592,14 @@ function GameModule.Register(api)
         setSpeed(1)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
-        card.Size = UDim2.new(1, -36, 0, 280)
+        modeRow.Visible = false
+        card.Size = UDim2.new(1, -36, 0, 210)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
                 stopSpeedBoost()
                 mouse.Icon = previousMouseIcon
+                if pickerFollowConnection then pickerFollowConnection:Disconnect() end
                 if pickerGui and pickerGui.Parent then pickerGui:Destroy() end
             end
         end)
