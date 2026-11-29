@@ -3726,7 +3726,7 @@ RunService:BindToRenderStep(
                 -- Keep the glow centered exactly under the actual pointer.
                 -- No smoothing or positional offset: neither should make it drift.
                 glowCurrent = glowTarget
-                glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y - 75)
+                glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y - 80)
             end
 
             setGlow(inside)
