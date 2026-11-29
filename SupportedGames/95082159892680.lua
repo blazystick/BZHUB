@@ -400,6 +400,8 @@ function GameModule.Register(api)
 
         local function updateMode()
             speedRow.Visible = not teleportEnabled
+            modeRow.Position = teleportEnabled and UDim2.fromOffset(0, 68) or UDim2.fromOffset(0, 98)
+            status.Position = teleportEnabled and UDim2.fromOffset(3, 130) or UDim2.fromOffset(3, 160)
             autoTeleportButton.Text = teleportEnabled and "AUTO TELEPORT  ON" or "AUTO TELEPORT  OFF"
             autoTeleportButton.BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 91, 73) or Color3.fromRGB(43, 49, 61)
             if farmEnabled then
