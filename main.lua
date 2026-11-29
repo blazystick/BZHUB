@@ -94,6 +94,9 @@ local LANGUAGES = {
         LogoColorsOn = "ON",
         LogoColorsOff = "OFF",
 
+        InterfaceGridTitle = "Interface Grid",
+        InterfaceGridDescription = "Show a subtle grid overlay across the entire app.",
+        InterfaceGridOpacity = "Opacity",
         Keybinds = "Keybinds",
         KeybindDescription = "View available keyboard shortcuts.",
         EmptyKeybind = "No keybinds have been added yet.",
@@ -158,6 +161,9 @@ local LANGUAGES = {
         LogoColorsOn = "AÇIK",
         LogoColorsOff = "KAPALI",
 
+        InterfaceGridTitle = "Arayüz Izgarası",
+        InterfaceGridDescription = "Tüm arayüzün üzerinde hafif bir ızgara göster.",
+        InterfaceGridOpacity = "Opaklık",
         Keybinds = "Tuş Atamaları",
         KeybindDescription = "Kullanılabilir klavye kısayollarını görüntüle.",
         EmptyKeybind = "Henüz herhangi bir tuş ataması eklenmedi.",
@@ -222,6 +228,9 @@ local LANGUAGES = {
         LogoColorsOn = "ВКЛ",
         LogoColorsOff = "ВЫКЛ",
 
+        InterfaceGridTitle = "Сетка интерфейса",
+        InterfaceGridDescription = "Показывать лёгкую сетку поверх всего интерфейса.",
+        InterfaceGridOpacity = "Непрозрачность",
         Keybinds = "Клавиши",
         KeybindDescription = "Посмотреть доступные сочетания клавиш.",
         EmptyKeybind = "Сочетания клавиш пока не добавлены.",
@@ -283,6 +292,8 @@ local THEMES = {
         Border = Color3.fromRGB(48, 65, 86),
         Text = Color3.fromRGB(235, 241, 250),
         Muted = Color3.fromRGB(139, 155, 177),
+        Secondary = Color3.fromRGB(111, 112, 255),
+        Tertiary = Color3.fromRGB(89, 224, 220),
     },
 
     Purple = {
@@ -296,6 +307,8 @@ local THEMES = {
         Border = Color3.fromRGB(70, 51, 96),
         Text = Color3.fromRGB(244, 237, 255),
         Muted = Color3.fromRGB(168, 151, 190),
+        Secondary = Color3.fromRGB(255, 130, 205),
+        Tertiary = Color3.fromRGB(112, 190, 255),
     },
 
     Green = {
@@ -309,6 +322,8 @@ local THEMES = {
         Border = Color3.fromRGB(43, 77, 62),
         Text = Color3.fromRGB(232, 250, 241),
         Muted = Color3.fromRGB(139, 177, 157),
+        Secondary = Color3.fromRGB(189, 232, 104),
+        Tertiary = Color3.fromRGB(70, 195, 180),
     },
 
     Red = {
@@ -322,6 +337,8 @@ local THEMES = {
         Border = Color3.fromRGB(89, 43, 52),
         Text = Color3.fromRGB(255, 238, 240),
         Muted = Color3.fromRGB(190, 147, 154),
+        Secondary = Color3.fromRGB(255, 174, 91),
+        Tertiary = Color3.fromRGB(190, 100, 160),
     },
 
     Cyan = {
@@ -335,6 +352,8 @@ local THEMES = {
         Border = Color3.fromRGB(38, 77, 86),
         Text = Color3.fromRGB(231, 250, 252),
         Muted = Color3.fromRGB(137, 177, 184),
+        Secondary = Color3.fromRGB(100, 245, 190),
+        Tertiary = Color3.fromRGB(104, 145, 255),
     },
 
     Orange = {
@@ -348,6 +367,8 @@ local THEMES = {
         Border = Color3.fromRGB(91, 58, 29),
         Text = Color3.fromRGB(255, 245, 232),
         Muted = Color3.fromRGB(190, 163, 133),
+        Secondary = Color3.fromRGB(255, 218, 112),
+        Tertiary = Color3.fromRGB(255, 117, 92),
     },
 
     Rose = {
@@ -361,6 +382,8 @@ local THEMES = {
         Border = Color3.fromRGB(91, 42, 73),
         Text = Color3.fromRGB(255, 238, 248),
         Muted = Color3.fromRGB(190, 145, 171),
+        Secondary = Color3.fromRGB(255, 190, 125),
+        Tertiary = Color3.fromRGB(174, 126, 255),
     },
 }
 
@@ -796,17 +819,20 @@ local function createCategoryLogo(parent, categoryName)
         ZIndex = 29
     }, parent)
 
-    local color = coloredCategoryLogos and THEMES[theme].Accent or LOGO_NEUTRAL
+    local colors = THEMES[theme]
+    local logoPalette = {colors.Accent, colors.Secondary, colors.Tertiary}
     local function part(name, position, size, rotation, radius)
+        local colorIndex = (#logo:GetChildren() % #logoPalette) + 1
         local item = create("Frame", {
             Name = "LogoPart",
             Position = position,
             Size = size,
             Rotation = rotation or 0,
-            BackgroundColor3 = color,
+            BackgroundColor3 = coloredCategoryLogos and logoPalette[colorIndex] or LOGO_NEUTRAL,
             BorderSizePixel = 0,
             ZIndex = 30
         }, logo)
+        item:SetAttribute("LogoColorIndex", colorIndex)
         if radius then round(item, radius) end
         return item
     end
@@ -825,7 +851,7 @@ local function createCategoryLogo(parent, categoryName)
             ZIndex = 30
         }, logo)
         round(ring, 10)
-        stroke(ring, color, 1.5)
+        stroke(ring, coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL, 1.5)
         part("InfoDot", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 2), 0, 2)
         part("InfoStem", UDim2.fromOffset(8, 8), UDim2.fromOffset(2, 6), 0, 2)
     elseif categoryName == "Settings" then
@@ -1604,9 +1630,87 @@ end)
 -- LANGUAGE BUTTON IN SETTINGS
 --==================================================
 
+-- INTERFACE GRID
+local interfaceGridEnabled = false
+local interfaceGridOpacity = 0.45
+local interfaceGrid = create("Frame", {Name = "InterfaceGrid", Size = UDim2.fromScale(1, 1),
+    BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 22}, main)
+for x = 18, 900, 24 do
+    create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(160, 190, 220), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+end
+for y = 18, 700, 24 do
+    create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1),
+        BackgroundColor3 = Color3.fromRGB(160, 190, 220), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+end
+local function updateInterfaceGrid()
+    interfaceGrid.Visible = interfaceGridEnabled
+    local transparency = 1 - interfaceGridOpacity * 0.34
+    for _, line in ipairs(interfaceGrid:GetChildren()) do
+        if line:IsA("Frame") then
+            tween(line, 0.22, {BackgroundTransparency = interfaceGridEnabled and transparency or 1}, Enum.EasingStyle.Quint)
+        end
+    end
+end
+local interfaceGridSetting = create("Frame", {Name = "InterfaceGridSetting", Position = UDim2.fromOffset(15, 210),
+    Size = UDim2.new(1, -30, 0, 78), BackgroundColor3 = THEMES[theme].Card, BorderSizePixel = 0, ZIndex = 24}, settingsPage)
+round(interfaceGridSetting, 9)
+local interfaceGridStroke = stroke(interfaceGridSetting, THEMES[theme].Border, 0.55)
+local interfaceGridTitle = label(interfaceGridSetting, "Title", translate("InterfaceGridTitle"), UDim2.fromOffset(11, 7), UDim2.new(1, -100, 0, 17), 10)
+interfaceGridTitle.Font = Enum.Font.GothamBold
+local interfaceGridDescription = label(interfaceGridSetting, "Description", translate("InterfaceGridDescription"), UDim2.fromOffset(11, 25), UDim2.new(1, -100, 0, 14), 8, THEMES[theme].Muted)
+local interfaceGridToggle = create("TextButton", {Name = "InterfaceGridToggle", Position = UDim2.new(1, -62, 0, 9),
+    Size = UDim2.fromOffset(50, 23), BackgroundColor3 = THEMES[theme].Category, BorderSizePixel = 0,
+    Text = "", AutoButtonColor = false, ZIndex = 25}, interfaceGridSetting)
+round(interfaceGridToggle, 12)
+local gridToggleStroke = stroke(interfaceGridToggle, THEMES[theme].Border, 0.4)
+local gridToggleKnob = create("Frame", {Name = "Knob", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(17, 17),
+    BackgroundColor3 = THEMES[theme].Text, BorderSizePixel = 0, ZIndex = 26}, interfaceGridToggle)
+round(gridToggleKnob, 10)
+local gridOpacityLabel = label(interfaceGridSetting, "OpacityLabel", translate("InterfaceGridOpacity"), UDim2.fromOffset(11, 51), UDim2.fromOffset(90, 15), 8, THEMES[theme].Muted)
+local gridOpacityValue = label(interfaceGridSetting, "OpacityValue", "45%", UDim2.new(1, -43, 0, 49), UDim2.fromOffset(32, 16), 9, THEMES[theme].Text)
+gridOpacityValue.TextXAlignment = Enum.TextXAlignment.Right
+local gridTrack = create("TextButton", {Name = "GridOpacityTrack", Position = UDim2.fromOffset(100, 56), Size = UDim2.new(1, -153, 0, 4),
+    BackgroundColor3 = THEMES[theme].Border, BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 25}, interfaceGridSetting)
+round(gridTrack, 4)
+local gridFill = create("Frame", {Name = "Fill", Size = UDim2.new(interfaceGridOpacity, 0, 1, 0), BackgroundColor3 = THEMES[theme].Accent, BorderSizePixel = 0, ZIndex = 26}, gridTrack)
+round(gridFill, 4)
+local gridKnob = create("Frame", {Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(interfaceGridOpacity, 0, 0.5, 0),
+    Size = UDim2.fromOffset(13, 13), BackgroundColor3 = THEMES[theme].Text, BorderSizePixel = 0, ZIndex = 27}, gridTrack)
+round(gridKnob, 10)
+local function setGridOpacityFromX(x)
+    local width = gridTrack.AbsoluteSize.X
+    if width <= 0 then return end
+    interfaceGridOpacity = math.clamp((x - gridTrack.AbsolutePosition.X) / width, 0, 1)
+    gridFill.Size = UDim2.new(interfaceGridOpacity, 0, 1, 0)
+    gridKnob.Position = UDim2.new(interfaceGridOpacity, 0, 0.5, 0)
+    gridOpacityValue.Text = tostring(math.floor(interfaceGridOpacity * 100 + 0.5)) .. "%"
+    updateInterfaceGrid()
+end
+local gridDragging = false
+gridTrack.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        gridDragging = true
+        setGridOpacityFromX(input.Position.X)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if gridDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then setGridOpacityFromX(input.Position.X) end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then gridDragging = false end
+end)
+gridTrack.Activated:Connect(function() setGridOpacityFromX(UserInputService:GetMouseLocation().X) end)
+interfaceGridToggle.Activated:Connect(function()
+    interfaceGridEnabled = not interfaceGridEnabled
+    tween(interfaceGridToggle, 0.22, {BackgroundColor3 = interfaceGridEnabled and THEMES[theme].Accent or THEMES[theme].Category})
+    tween(gridToggleKnob, 0.22, {Position = interfaceGridEnabled and UDim2.fromOffset(30, 3) or UDim2.fromOffset(3, 3)})
+    updateInterfaceGrid()
+end)
+
 local languageButton = create("TextButton", {
     Name = "OpenLanguage",
-    Position = UDim2.fromOffset(15, 210),
+    Position = UDim2.fromOffset(15, 300),
     Size = UDim2.new(1, -30, 0, 48),
     BackgroundColor3 = Color3.fromRGB(17, 21, 28),
     BorderSizePixel = 0,
@@ -1652,7 +1756,7 @@ animateButton(languageButton)
 
 local keybindTitle = label(
     settingsPage, "KeybindTitle", translate("Keybinds"),
-    UDim2.fromOffset(15, 275),
+    UDim2.fromOffset(15, 365),
     UDim2.new(1, -100, 0, 24), 12
 )
 
@@ -1661,14 +1765,14 @@ keybindTitle.Font = Enum.Font.GothamBold
 local keybindDescription = label(
     settingsPage, "KeybindDescription",
     translate("KeybindDescription"),
-    UDim2.fromOffset(15, 299),
+    UDim2.fromOffset(15, 389),
     UDim2.new(1, -100, 0, 20), 9,
     Color3.fromRGB(130, 143, 161)
 )
 
 local keybindButton = create("TextButton", {
     Name = "OpenKeybinds",
-    Position = UDim2.new(1, -58, 0, 279),
+    Position = UDim2.new(1, -58, 0, 369),
     Size = UDim2.fromOffset(38, 35),
     BackgroundColor3 = Color3.fromRGB(29, 39, 53),
     BorderSizePixel = 0,
@@ -1974,6 +2078,9 @@ local function createLanguageRow(languageCode, y)
 
             settingsTitle.Text = translate("SettingsTitle")
             settingsSubtitle.Text = translate("SettingsSubtitle")
+            interfaceGridTitle.Text = translate("InterfaceGridTitle")
+            interfaceGridDescription.Text = translate("InterfaceGridDescription")
+            gridOpacityLabel.Text = translate("InterfaceGridOpacity")
             themeTitle.Text = translate("ThemeTitle")
             logoColorTitle.Text = translate("LogoColorsTitle")
             logoColorDescription.Text = translate("LogoColorsDescription")
@@ -2152,7 +2259,18 @@ local function applyTheme(name)
     homeCard.BackgroundColor3 = colors.Card
     logoColorSetting.BackgroundColor3 = colors.Card
     logoColorDescription.TextColor3 = colors.Muted
+    interfaceGridSetting.BackgroundColor3 = colors.Card
+    interfaceGridDescription.TextColor3 = colors.Muted
+    interfaceGridStroke.Color = colors.Border
+    gridToggleStroke.Color = colors.Border
+    gridOpacityLabel.TextColor3 = colors.Muted
+    gridOpacityValue.TextColor3 = colors.Text
+    gridTrack.BackgroundColor3 = colors.Border
+    gridFill.BackgroundColor3 = colors.Accent
+    gridToggleKnob.BackgroundColor3 = colors.Text
+    interfaceGridToggle.BackgroundColor3 = interfaceGridEnabled and colors.Accent or colors.Category
     updateLogoColorToggle()
+    updateInterfaceGrid()
 
     informationPanel.BackgroundColor3 = colors.Dark
     keybindPanel.BackgroundColor3 = colors.Dark
@@ -2197,11 +2315,13 @@ local function applyTheme(name)
 
     for _, object in ipairs(screenGui:GetDescendants()) do
         if object.Name == "LogoPart" then
-            object.BackgroundColor3 = coloredCategoryLogos and colors.Accent or LOGO_NEUTRAL
+            local colorIndex = object:GetAttribute("LogoColorIndex") or 1
+            local logoPalette = {colors.Accent, colors.Secondary, colors.Tertiary}
+            object.BackgroundColor3 = coloredCategoryLogos and logoPalette[((colorIndex - 1) % #logoPalette) + 1] or LOGO_NEUTRAL
         elseif object.Name == "LogoStroke" then
             local outline = object:FindFirstChildOfClass("UIStroke")
             if outline then
-                outline.Color = coloredCategoryLogos and colors.Accent or LOGO_NEUTRAL
+                outline.Color = coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL
             end
         elseif object:IsA("UIStroke") and object.Parent == logoColorSetting then
             object.Color = colors.Border
