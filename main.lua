@@ -823,7 +823,7 @@ local function createCategoryLogo(parent, categoryName)
 
     local glyphs = {
         Home = "⌂",
-        Automation = "⚡",
+        Automation = "A",
         Information = "ⓘ",
         Settings = "⚙",
         Upgrades = "✧",
