@@ -3664,10 +3664,10 @@ end
 -- modules do not need their own shadow implementation.
 local shadowPlanes = {}
 local shadowPlaneSettings = {
-    {Name = "GuiBackground", Height = 1.5, ZIndex = 11, Blur = 1.00, Strength = 0.025},
-    {Name = "CategoryContent", Height = 5, ZIndex = 20, Blur = 1.18, Strength = 0.04},
-    {Name = "CategoryNames", Height = 4, ZIndex = 25, Blur = 0.82, Strength = 0.045},
-    {Name = "CategoryButtons", Height = 6, ZIndex = 24, Blur = 1.28, Strength = 0.05}
+    {Name = "GuiBackground", Height = 1.5, ZIndex = 11, Blur = 1.10, Strength = 0.34},
+    {Name = "CategoryContent", Height = 5, ZIndex = 20, Blur = 1.22, Strength = 0.38},
+    {Name = "CategoryNames", Height = 4, ZIndex = 25, Blur = 0.92, Strength = 0.36},
+    {Name = "CategoryButtons", Height = 6, ZIndex = 24, Blur = 1.32, Strength = 0.42}
 }
 
 for _, planeInfo in ipairs(shadowPlaneSettings) do
@@ -3697,7 +3697,10 @@ for _, planeInfo in ipairs(shadowPlaneSettings) do
         round(layer, 100)
         table.insert(layers, {
             Frame = layer,
-            Transparency = math.clamp(0.995 - (progress * planeInfo.Strength), 0.72, 0.995)
+            -- Strong inner core with a gradual fade toward the outside.
+            -- Previous values stayed around 97-99% transparent and were
+            -- effectively invisible on BZHUB's dark surfaces.
+            Transparency = math.clamp(0.90 - (progress * planeInfo.Strength), 0.48, 0.90)
         })
     end
 
