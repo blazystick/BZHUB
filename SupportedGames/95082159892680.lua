@@ -176,8 +176,9 @@ function GameModule.Register(api)
 
         local modeRow = make("Frame", {
             Name = "MovementModeRow",
-            Position = UDim2.fromOffset(0, 100),
-            Size = UDim2.new(1, 0, 0, 42),
+            Position = UDim2.fromOffset(0, 0),
+            Size = UDim2.new(1, -138, 0, 88),
+            Visible = false,
             BackgroundColor3 = Color3.fromRGB(29, 37, 52),
             BorderSizePixel = 0
         }, options)
@@ -310,18 +311,26 @@ function GameModule.Register(api)
             ["World 3"] = {"300M","500M","800M","1.25B","2B","5.5B","8.5B","16B","25B","40B","65B","100B","200B"}
         }
 
-        local function updatePickerPosition()
-            if not picker.Visible or not page.Parent then return end
+        local pickerOpen = false
+        local pickerTween
+        local pickerAnimationId = 0
+
+        local function getPickerTarget()
             local camera = workspace.CurrentCamera
             local viewport = camera and camera.ViewportSize or Vector2.new(1920, 1080)
             local pagePos, pageSize = page.AbsolutePosition, page.AbsoluteSize
             local x = pagePos.X + pageSize.X + 12
-            if x + picker.AbsoluteSize.X > viewport.X - 8 then
-                x = pagePos.X - picker.AbsoluteSize.X - 12
+            if x + 286 > viewport.X - 8 then
+                x = pagePos.X - 286 - 12
             end
-            x = math.clamp(x, 8, math.max(8, viewport.X - picker.AbsoluteSize.X - 8))
-            local y = math.clamp(pagePos.Y + 82, 8, math.max(8, viewport.Y - picker.AbsoluteSize.Y - 8))
-            picker.Position = UDim2.fromOffset(x, y)
+            x = math.clamp(x, 8, math.max(8, viewport.X - 286 - 8))
+            local y = math.clamp(pagePos.Y + 82, 8, math.max(8, viewport.Y - 430 - 8))
+            return UDim2.fromOffset(x, y)
+        end
+
+        local function getWorldButtonOrigin()
+            local pos, size = worldButton.AbsolutePosition, worldButton.AbsoluteSize
+            return UDim2.fromOffset(pos.X + size.X / 2, pos.Y + size.Y / 2)
         end
 
         local pickerFollowConnection
@@ -368,15 +377,55 @@ function GameModule.Register(api)
         end
 
         local function setPickerVisible(visible)
-            picker.Visible = visible
+            pickerAnimationId += 1
+            local animationId = pickerAnimationId
+            pickerOpen = visible
+            if pickerTween then pickerTween:Cancel() pickerTween = nil end
+
+            local duration = 0.26
+            local easing = TweenInfo.new(duration, Enum.EasingStyle.Back, visible and Enum.EasingDirection.Out or Enum.EasingDirection.In)
+            local origin = getWorldButtonOrigin()
+            local targetPosition = getPickerTarget()
+
             if visible then
                 refreshWorlds()
-                updatePickerPosition()
+                picker.Position = origin
+                picker.Size = UDim2.fromOffset(4, 4)
+                picker.Visible = true
+                picker.BackgroundTransparency = 0.18
                 if pickerFollowConnection then pickerFollowConnection:Disconnect() end
-                pickerFollowConnection = RunService.RenderStepped:Connect(updatePickerPosition)
-            elseif pickerFollowConnection then
-                pickerFollowConnection:Disconnect()
-                pickerFollowConnection = nil
+                pickerFollowConnection = RunService.RenderStepped:Connect(function()
+                    if pickerOpen then
+                        local nextTarget = getPickerTarget()
+                        if pickerTween == nil then picker.Position = nextTarget end
+                    end
+                end)
+                pickerTween = TweenService:Create(picker, easing, {
+                    Position = targetPosition,
+                    Size = UDim2.fromOffset(286, 430),
+                    BackgroundTransparency = 0
+                })
+                pickerTween:Play()
+                pickerTween.Completed:Connect(function()
+                    if pickerAnimationId == animationId then pickerTween = nil end
+                end)
+            else
+                if pickerFollowConnection then
+                    pickerFollowConnection:Disconnect()
+                    pickerFollowConnection = nil
+                end
+                pickerTween = TweenService:Create(picker, easing, {
+                    Position = origin,
+                    Size = UDim2.fromOffset(4, 4),
+                    BackgroundTransparency = 0.18
+                })
+                pickerTween:Play()
+                pickerTween.Completed:Connect(function()
+                    if pickerAnimationId == animationId and not pickerOpen then
+                        picker.Visible = false
+                        pickerTween = nil
+                    end
+                end)
             end
         end
 
@@ -414,9 +463,9 @@ function GameModule.Register(api)
 
         local function updateMode()
             speedRow.Visible = not teleportEnabled
-            modeRow.Visible = true
-            modeRow.Position = UDim2.fromOffset(0, 100)
-            status.Position = UDim2.fromOffset(3, 150)
+            modeRow.Visible = teleportEnabled
+            modeRow.Position = UDim2.fromOffset(0, 0)
+            status.Position = UDim2.fromOffset(3, 100)
             TweenService:Create(autoTeleportTrack,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                     BackgroundColor3 = teleportEnabled and Color3.fromRGB(35, 170, 125) or Color3.fromRGB(72, 83, 105)
