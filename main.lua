@@ -3723,10 +3723,10 @@ RunService:BindToRenderStep(
                 if glowCurrent == Vector2.zero then
                     glowCurrent = glowTarget
                 end
-                glowCurrent = glowCurrent:Lerp(glowTarget, 0.24)
-                local glowX = math.clamp(glowCurrent.X + 26, 85, math.max(85, size.X - 85))
-                local glowY = math.clamp(glowCurrent.Y - 22, 85, math.max(85, size.Y - 85))
-                glow.Position = UDim2.fromOffset(glowX, glowY)
+                -- Keep the glow centered exactly under the actual pointer.
+                -- No smoothing or positional offset: neither should make it drift.
+                glowCurrent = glowTarget
+                glow.Position = UDim2.fromOffset(glowCurrent.X, glowCurrent.Y)
             end
 
             setGlow(inside)
