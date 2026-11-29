@@ -61,6 +61,8 @@ local keybindsOpen = false
 local languageOpen = false
 local theme = "Blue"
 local currentLanguage = "English"
+local coloredCategoryLogos = false
+local LOGO_NEUTRAL = Color3.fromRGB(155, 165, 180)
 
 --==================================================
 -- LANGUAGE SYSTEM
@@ -87,6 +89,10 @@ local LANGUAGES = {
         SettingsTitle = "Settings",
         SettingsSubtitle = "Customize your BZHUB experience.",
         ThemeTitle = "Appearance / Theme",
+        LogoColorsTitle = "Colored category logos",
+        LogoColorsDescription = "Use the current theme accent on category icons.",
+        LogoColorsOn = "ON",
+        LogoColorsOff = "OFF",
 
         Keybinds = "Keybinds",
         KeybindDescription = "View available keyboard shortcuts.",
@@ -147,6 +153,10 @@ local LANGUAGES = {
         SettingsTitle = "Ayarlar",
         SettingsSubtitle = "BZHUB deneyimini özelleştir.",
         ThemeTitle = "Görünüm / Tema",
+        LogoColorsTitle = "Renkli kategori logoları",
+        LogoColorsDescription = "Kategori simgelerinde mevcut tema rengini kullan.",
+        LogoColorsOn = "AÇIK",
+        LogoColorsOff = "KAPALI",
 
         Keybinds = "Tuş Atamaları",
         KeybindDescription = "Kullanılabilir klavye kısayollarını görüntüle.",
@@ -207,6 +217,10 @@ local LANGUAGES = {
         SettingsTitle = "Настройки",
         SettingsSubtitle = "Настройте интерфейс BZHUB.",
         ThemeTitle = "Внешний вид / Тема",
+        LogoColorsTitle = "Цветные значки категорий",
+        LogoColorsDescription = "Использовать цвет темы для значков категорий.",
+        LogoColorsOn = "ВКЛ",
+        LogoColorsOff = "ВЫКЛ",
 
         Keybinds = "Клавиши",
         KeybindDescription = "Посмотреть доступные сочетания клавиш.",
@@ -260,38 +274,93 @@ end
 local THEMES = {
     Blue = {
         Accent = Color3.fromRGB(75, 174, 255),
-        Dark = Color3.fromRGB(10, 12, 16),
-        Category = Color3.fromRGB(19, 24, 32),
-        Panel = Color3.fromRGB(10, 12, 16),
-        Header = Color3.fromRGB(16, 23, 33),
-        Card = Color3.fromRGB(17, 21, 28),
+        Dark = Color3.fromRGB(7, 10, 16),
+        Category = Color3.fromRGB(17, 25, 37),
+        Panel = Color3.fromRGB(11, 16, 24),
+        Header = Color3.fromRGB(18, 29, 44),
+        Card = Color3.fromRGB(19, 28, 41),
+        Hover = Color3.fromRGB(27, 39, 56),
+        Border = Color3.fromRGB(48, 65, 86),
+        Text = Color3.fromRGB(235, 241, 250),
+        Muted = Color3.fromRGB(139, 155, 177),
     },
 
     Purple = {
-        Accent = Color3.fromRGB(165, 105, 255),
-        Dark = Color3.fromRGB(15, 10, 20),
-        Category = Color3.fromRGB(28, 19, 38),
-        Panel = Color3.fromRGB(15, 10, 20),
-        Header = Color3.fromRGB(28, 18, 37),
-        Card = Color3.fromRGB(25, 17, 33),
+        Accent = Color3.fromRGB(177, 125, 255),
+        Dark = Color3.fromRGB(13, 9, 21),
+        Category = Color3.fromRGB(30, 21, 45),
+        Panel = Color3.fromRGB(18, 13, 28),
+        Header = Color3.fromRGB(34, 23, 51),
+        Card = Color3.fromRGB(28, 20, 42),
+        Hover = Color3.fromRGB(43, 30, 62),
+        Border = Color3.fromRGB(70, 51, 96),
+        Text = Color3.fromRGB(244, 237, 255),
+        Muted = Color3.fromRGB(168, 151, 190),
     },
 
     Green = {
-        Accent = Color3.fromRGB(65, 220, 130),
-        Dark = Color3.fromRGB(8, 17, 12),
-        Category = Color3.fromRGB(16, 31, 23),
-        Panel = Color3.fromRGB(8, 17, 12),
-        Header = Color3.fromRGB(13, 29, 19),
-        Card = Color3.fromRGB(15, 28, 20),
+        Accent = Color3.fromRGB(78, 224, 150),
+        Dark = Color3.fromRGB(6, 16, 13),
+        Category = Color3.fromRGB(15, 32, 26),
+        Panel = Color3.fromRGB(9, 22, 18),
+        Header = Color3.fromRGB(15, 36, 29),
+        Card = Color3.fromRGB(15, 31, 25),
+        Hover = Color3.fromRGB(24, 48, 38),
+        Border = Color3.fromRGB(43, 77, 62),
+        Text = Color3.fromRGB(232, 250, 241),
+        Muted = Color3.fromRGB(139, 177, 157),
     },
 
     Red = {
-        Accent = Color3.fromRGB(255, 85, 95),
-        Dark = Color3.fromRGB(20, 9, 10),
-        Category = Color3.fromRGB(34, 18, 19),
-        Panel = Color3.fromRGB(20, 9, 10),
-        Header = Color3.fromRGB(36, 17, 20),
-        Card = Color3.fromRGB(31, 15, 17),
+        Accent = Color3.fromRGB(255, 105, 116),
+        Dark = Color3.fromRGB(19, 8, 11),
+        Category = Color3.fromRGB(37, 18, 23),
+        Panel = Color3.fromRGB(25, 12, 16),
+        Header = Color3.fromRGB(43, 19, 25),
+        Card = Color3.fromRGB(35, 17, 22),
+        Hover = Color3.fromRGB(54, 26, 33),
+        Border = Color3.fromRGB(89, 43, 52),
+        Text = Color3.fromRGB(255, 238, 240),
+        Muted = Color3.fromRGB(190, 147, 154),
+    },
+
+    Cyan = {
+        Accent = Color3.fromRGB(65, 220, 235),
+        Dark = Color3.fromRGB(5, 15, 19),
+        Category = Color3.fromRGB(13, 31, 37),
+        Panel = Color3.fromRGB(8, 22, 27),
+        Header = Color3.fromRGB(13, 35, 42),
+        Card = Color3.fromRGB(13, 31, 37),
+        Hover = Color3.fromRGB(22, 48, 56),
+        Border = Color3.fromRGB(38, 77, 86),
+        Text = Color3.fromRGB(231, 250, 252),
+        Muted = Color3.fromRGB(137, 177, 184),
+    },
+
+    Orange = {
+        Accent = Color3.fromRGB(255, 167, 75),
+        Dark = Color3.fromRGB(19, 12, 6),
+        Category = Color3.fromRGB(38, 25, 13),
+        Panel = Color3.fromRGB(25, 16, 8),
+        Header = Color3.fromRGB(44, 27, 12),
+        Card = Color3.fromRGB(36, 23, 11),
+        Hover = Color3.fromRGB(56, 35, 16),
+        Border = Color3.fromRGB(91, 58, 29),
+        Text = Color3.fromRGB(255, 245, 232),
+        Muted = Color3.fromRGB(190, 163, 133),
+    },
+
+    Rose = {
+        Accent = Color3.fromRGB(255, 117, 184),
+        Dark = Color3.fromRGB(19, 8, 15),
+        Category = Color3.fromRGB(38, 18, 31),
+        Panel = Color3.fromRGB(25, 12, 21),
+        Header = Color3.fromRGB(44, 18, 36),
+        Card = Color3.fromRGB(36, 17, 30),
+        Hover = Color3.fromRGB(56, 26, 46),
+        Border = Color3.fromRGB(91, 42, 73),
+        Text = Color3.fromRGB(255, 238, 248),
+        Muted = Color3.fromRGB(190, 145, 171),
     },
 }
 
@@ -696,6 +765,105 @@ local navigation = create("Frame", {
     ZIndex = 25
 }, main)
 
+local function updateCategoryLogoColors()
+    for _, button in pairs(categoryButtons) do
+        local logo = button:FindFirstChild("CategoryLogo")
+        if logo then
+            for _, part in ipairs(logo:GetDescendants()) do
+                if part.Name == "LogoPart" then
+                    part.BackgroundColor3 = coloredCategoryLogos
+                        and THEMES[theme].Accent
+                        or LOGO_NEUTRAL
+                elseif part.Name == "LogoStroke" then
+                    local outline = part:FindFirstChildOfClass("UIStroke")
+                    if outline then
+                        outline.Color = coloredCategoryLogos
+                            and THEMES[theme].Accent
+                            or LOGO_NEUTRAL
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function createCategoryLogo(parent, categoryName)
+    local logo = create("Frame", {
+        Name = "CategoryLogo",
+        Position = UDim2.fromOffset(10, 10),
+        Size = UDim2.fromOffset(18, 18),
+        BackgroundTransparency = 1,
+        ZIndex = 29
+    }, parent)
+
+    local color = coloredCategoryLogos and THEMES[theme].Accent or LOGO_NEUTRAL
+    local function part(name, position, size, rotation, radius)
+        local item = create("Frame", {
+            Name = "LogoPart",
+            Position = position,
+            Size = size,
+            Rotation = rotation or 0,
+            BackgroundColor3 = color,
+            BorderSizePixel = 0,
+            ZIndex = 30
+        }, logo)
+        if radius then round(item, radius) end
+        return item
+    end
+
+    if categoryName == "Home" then
+        part("RoofLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(9, 2), -42, 2)
+        part("RoofRight", UDim2.fromOffset(8, 5), UDim2.fromOffset(9, 2), 42, 2)
+        part("House", UDim2.fromOffset(4, 8), UDim2.fromOffset(11, 8), 0, 2)
+        part("Door", UDim2.fromOffset(8, 11), UDim2.fromOffset(3, 5), 0, 1).BackgroundColor3 = THEMES[theme].Dark
+    elseif categoryName == "Information" then
+        local ring = create("Frame", {
+            Name = "LogoStroke",
+            Position = UDim2.fromOffset(2, 2),
+            Size = UDim2.fromOffset(14, 14),
+            BackgroundTransparency = 1,
+            ZIndex = 30
+        }, logo)
+        round(ring, 10)
+        stroke(ring, color, 1.5)
+        part("InfoDot", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 2), 0, 2)
+        part("InfoStem", UDim2.fromOffset(8, 8), UDim2.fromOffset(2, 6), 0, 2)
+    elseif categoryName == "Settings" then
+        part("GearCore", UDim2.fromOffset(6, 6), UDim2.fromOffset(7, 7), 0, 7)
+        part("GearTop", UDim2.fromOffset(8, 1), UDim2.fromOffset(3, 4), 0, 1)
+        part("GearBottom", UDim2.fromOffset(8, 14), UDim2.fromOffset(3, 4), 0, 1)
+        part("GearLeft", UDim2.fromOffset(1, 8), UDim2.fromOffset(4, 3), 0, 1)
+        part("GearRight", UDim2.fromOffset(13, 8), UDim2.fromOffset(4, 3), 0, 1)
+    elseif categoryName == "Automation" then
+        part("CircuitWire", UDim2.fromOffset(3, 8), UDim2.fromOffset(12, 2), 0, 2)
+        part("CircuitNodeA", UDim2.fromOffset(0, 6), UDim2.fromOffset(6, 6), 0, 6)
+        part("CircuitNodeB", UDim2.fromOffset(6, 6), UDim2.fromOffset(6, 6), 0, 6)
+        part("CircuitNodeC", UDim2.fromOffset(12, 6), UDim2.fromOffset(6, 6), 0, 6)
+    elseif categoryName == "Upgrades" then
+        part("UpgradeStem", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 11), 0, 2)
+        part("UpgradeLeft", UDim2.fromOffset(3, 4), UDim2.fromOffset(7, 2), 45, 2)
+        part("UpgradeRight", UDim2.fromOffset(8, 4), UDim2.fromOffset(7, 2), -45, 2)
+        part("UpgradeBase", UDim2.fromOffset(4, 14), UDim2.fromOffset(10, 2), 0, 2)
+    elseif categoryName == "Dashboard" then
+        part("GaugeBase", UDim2.fromOffset(2, 9), UDim2.fromOffset(14, 2), 0, 2)
+        part("GaugeLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(2, 6), -35, 2)
+        part("GaugeRight", UDim2.fromOffset(14, 5), UDim2.fromOffset(2, 6), 35, 2)
+        part("GaugeNeedle", UDim2.fromOffset(8, 4), UDim2.fromOffset(2, 7), 25, 2)
+    elseif categoryName == "EVENT" then
+        part("EventVertical", UDim2.fromOffset(8, 2), UDim2.fromOffset(2, 14), 0, 2)
+        part("EventHorizontal", UDim2.fromOffset(2, 8), UDim2.fromOffset(14, 2), 0, 2)
+        part("EventDiagonalA", UDim2.fromOffset(4, 4), UDim2.fromOffset(11, 2), 45, 2)
+        part("EventDiagonalB", UDim2.fromOffset(4, 12), UDim2.fromOffset(11, 2), -45, 2)
+    else
+        part("GenericTop", UDim2.fromOffset(5, 1), UDim2.fromOffset(8, 2), 0, 2)
+        part("GenericLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(2, 8), 0, 2)
+        part("GenericRight", UDim2.fromOffset(14, 5), UDim2.fromOffset(2, 8), 0, 2)
+        part("GenericBottom", UDim2.fromOffset(5, 15), UDim2.fromOffset(8, 2), 0, 2)
+    end
+
+    return logo
+end
+
 local function createCategory(name, text, y, isBottom)
     local button = create("TextButton", {
         Name = name,
@@ -717,6 +885,7 @@ local function createCategory(name, text, y, isBottom)
     }, navigation)
 
     round(button, 10)
+    createCategoryLogo(button, name)
 
     local indicator = create("Frame", {
         Name = "NeonIndicator",
@@ -733,7 +902,7 @@ local function createCategory(name, text, y, isBottom)
     button.MouseEnter:Connect(function()
         if currentCategory ~= name then
             tween(button, 0.15, {
-                BackgroundColor3 = Color3.fromRGB(25, 30, 39)
+                BackgroundColor3 = THEMES[theme].Hover
             })
         end
     end)
@@ -741,7 +910,7 @@ local function createCategory(name, text, y, isBottom)
     button.MouseLeave:Connect(function()
         if currentCategory ~= name then
             tween(button, 0.15, {
-                BackgroundColor3 = Color3.fromRGB(12, 14, 18)
+                BackgroundColor3 = THEMES[theme].Category
             })
         end
     end)
@@ -1345,14 +1514,14 @@ local themeTitle = label(
 
 themeTitle.Font = Enum.Font.Gotham
 
-local themeNames = {"Blue", "Purple", "Green", "Red"}
+local themeNames = {"Blue", "Purple", "Green", "Red", "Cyan", "Orange", "Rose"}
 local themeButtons = {}
 
 for index, name in ipairs(themeNames) do
     local button = create("TextButton", {
         Name = "Theme_" .. name,
-        Position = UDim2.fromOffset(15 + ((index - 1) * 88), 115),
-        Size = UDim2.fromOffset(78, 32),
+        Position = UDim2.fromOffset(15 + ((index - 1) * 80), 115),
+        Size = UDim2.fromOffset(72, 32),
         BackgroundColor3 = THEMES[name].Category,
         BorderSizePixel = 0,
         Text = name,
@@ -1370,12 +1539,74 @@ for index, name in ipairs(themeNames) do
 end
 
 --==================================================
+-- CATEGORY LOGO COLOR SETTING
+--==================================================
+
+local logoColorSetting = create("Frame", {
+    Name = "LogoColorSetting",
+    Position = UDim2.fromOffset(15, 157),
+    Size = UDim2.new(1, -30, 0, 44),
+    BackgroundColor3 = THEMES[theme].Card,
+    BorderSizePixel = 0,
+    ZIndex = 24
+}, settingsPage)
+
+round(logoColorSetting, 9)
+stroke(logoColorSetting, THEMES[theme].Border, 0.55)
+
+local logoColorTitle = label(
+    logoColorSetting, "Title", translate("LogoColorsTitle"),
+    UDim2.fromOffset(11, 5),
+    UDim2.new(1, -100, 0, 17), 10
+)
+logoColorTitle.Font = Enum.Font.GothamBold
+
+local logoColorDescription = label(
+    logoColorSetting, "Description", translate("LogoColorsDescription"),
+    UDim2.fromOffset(11, 23),
+    UDim2.new(1, -100, 0, 14), 8,
+    THEMES[theme].Muted
+)
+
+local logoColorToggle = create("TextButton", {
+    Name = "LogoColorToggle",
+    Position = UDim2.new(1, -72, 0.5, -13),
+    Size = UDim2.fromOffset(61, 26),
+    BackgroundColor3 = THEMES[theme].Category,
+    BorderSizePixel = 0,
+    Text = translate("LogoColorsOff"),
+    TextColor3 = LOGO_NEUTRAL,
+    TextSize = 9,
+    Font = Enum.Font.GothamBold,
+    ZIndex = 25
+}, logoColorSetting)
+round(logoColorToggle, 7)
+stroke(logoColorToggle, THEMES[theme].Border, 0.5)
+animateButton(logoColorToggle)
+
+local function updateLogoColorToggle()
+    logoColorToggle.Text = coloredCategoryLogos
+        and translate("LogoColorsOn")
+        or translate("LogoColorsOff")
+    logoColorToggle.TextColor3 = coloredCategoryLogos
+        and THEMES[theme].Accent
+        or LOGO_NEUTRAL
+    logoColorToggle.BackgroundColor3 = THEMES[theme].Category
+end
+
+logoColorToggle.MouseButton1Click:Connect(function()
+    coloredCategoryLogos = not coloredCategoryLogos
+    updateCategoryLogoColors()
+    updateLogoColorToggle()
+end)
+
+--==================================================
 -- LANGUAGE BUTTON IN SETTINGS
 --==================================================
 
 local languageButton = create("TextButton", {
     Name = "OpenLanguage",
-    Position = UDim2.fromOffset(15, 160),
+    Position = UDim2.fromOffset(15, 210),
     Size = UDim2.new(1, -30, 0, 48),
     BackgroundColor3 = Color3.fromRGB(17, 21, 28),
     BorderSizePixel = 0,
@@ -1421,7 +1652,7 @@ animateButton(languageButton)
 
 local keybindTitle = label(
     settingsPage, "KeybindTitle", translate("Keybinds"),
-    UDim2.fromOffset(15, 225),
+    UDim2.fromOffset(15, 275),
     UDim2.new(1, -100, 0, 24), 12
 )
 
@@ -1430,14 +1661,14 @@ keybindTitle.Font = Enum.Font.GothamBold
 local keybindDescription = label(
     settingsPage, "KeybindDescription",
     translate("KeybindDescription"),
-    UDim2.fromOffset(15, 249),
+    UDim2.fromOffset(15, 299),
     UDim2.new(1, -100, 0, 20), 9,
     Color3.fromRGB(130, 143, 161)
 )
 
 local keybindButton = create("TextButton", {
     Name = "OpenKeybinds",
-    Position = UDim2.new(1, -58, 0, 229),
+    Position = UDim2.new(1, -58, 0, 279),
     Size = UDim2.fromOffset(38, 35),
     BackgroundColor3 = Color3.fromRGB(29, 39, 53),
     BorderSizePixel = 0,
@@ -1744,6 +1975,9 @@ local function createLanguageRow(languageCode, y)
             settingsTitle.Text = translate("SettingsTitle")
             settingsSubtitle.Text = translate("SettingsSubtitle")
             themeTitle.Text = translate("ThemeTitle")
+            logoColorTitle.Text = translate("LogoColorsTitle")
+            logoColorDescription.Text = translate("LogoColorsDescription")
+            updateLogoColorToggle()
 
             languageButtonTitle.Text = translate("LanguageButton")
             languageButtonDescription.Text = translate("LanguageDescription")
@@ -1916,6 +2150,9 @@ local function applyTheme(name)
     main.BackgroundColor3 = colors.Dark
     content.BackgroundColor3 = colors.Panel
     homeCard.BackgroundColor3 = colors.Card
+    logoColorSetting.BackgroundColor3 = colors.Card
+    logoColorDescription.TextColor3 = colors.Muted
+    updateLogoColorToggle()
 
     informationPanel.BackgroundColor3 = colors.Dark
     keybindPanel.BackgroundColor3 = colors.Dark
@@ -1945,12 +2182,25 @@ local function applyTheme(name)
 
         button.BackgroundColor3 = selected
             and colors.Category
-            or Color3.fromRGB(12, 14, 18)
+            or colors.Dark
 
         local indicator = button:FindFirstChild("NeonIndicator")
 
         if indicator then
             indicator.BackgroundColor3 = colors.Accent
+        end
+    end
+
+    for _, object in ipairs(screenGui:GetDescendants()) do
+        if object.Name == "LogoPart" then
+            object.BackgroundColor3 = coloredCategoryLogos and colors.Accent or LOGO_NEUTRAL
+        elseif object.Name == "LogoStroke" then
+            local outline = object:FindFirstChildOfClass("UIStroke")
+            if outline then
+                outline.Color = coloredCategoryLogos and colors.Accent or LOGO_NEUTRAL
+            end
+        elseif object:IsA("UIStroke") and object.Parent == logoColorSetting then
+            object.Color = colors.Border
         end
     end
 
@@ -1993,6 +2243,7 @@ local function applyTheme(name)
 
     keybindButton.TextColor3 = colors.Accent
     languageArrow.TextColor3 = colors.Accent
+    updateLogoColorToggle()
 
     if islandDot then
         islandDot.BackgroundColor3 = colors.Accent
