@@ -259,6 +259,7 @@ function GameModule.Register(api)
 
         local picker = make("Frame", {
             Name = "WorldPickerPanel",
+            AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromOffset(0, 0),
             Size = UDim2.fromOffset(286, 430),
             BackgroundColor3 = Color3.fromRGB(17, 24, 36),
@@ -325,7 +326,7 @@ function GameModule.Register(api)
             end
             x = math.clamp(x, 8, math.max(8, viewport.X - 286 - 8))
             local y = math.clamp(pagePos.Y + 82, 8, math.max(8, viewport.Y - 430 - 8))
-            return UDim2.fromOffset(x, y)
+            return UDim2.fromOffset(x + 143, y + 215)
         end
 
         local function getWorldButtonOrigin()
@@ -461,10 +462,61 @@ function GameModule.Register(api)
             end)
         end
 
+        local modeAnimationId = 0
         local function updateMode()
-            speedRow.Visible = not teleportEnabled
-            modeRow.Visible = teleportEnabled
-            modeRow.Position = UDim2.fromOffset(0, 0)
+            modeAnimationId += 1
+            local animationId = modeAnimationId
+            local incoming = teleportEnabled and modeRow or speedRow
+            local outgoing = teleportEnabled and speedRow or modeRow
+            local duration = 0.22
+            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+            incoming.Visible = true
+            incoming.Position = UDim2.fromOffset(0, 8)
+            incoming.BackgroundTransparency = 0.35
+            for _, child in ipairs(incoming:GetDescendants()) do
+                if child:IsA("TextLabel") or child:IsA("TextButton") then
+                    child.TextTransparency = 0.35
+                elseif child:IsA("Frame") then
+                    child.BackgroundTransparency = math.max(child.BackgroundTransparency, 0.35)
+                end
+            end
+            TweenService:Create(incoming, info, {
+                Position = UDim2.fromOffset(0, 0),
+                BackgroundTransparency = 0
+            }):Play()
+            for _, child in ipairs(incoming:GetDescendants()) do
+                if child:IsA("TextLabel") or child:IsA("TextButton") then
+                    TweenService:Create(child, info, {TextTransparency = 0}):Play()
+                elseif child:IsA("Frame") then
+                    TweenService:Create(child, info, {BackgroundTransparency = 0}):Play()
+                end
+            end
+            TweenService:Create(outgoing, info, {
+                Position = UDim2.fromOffset(0, -7),
+                BackgroundTransparency = 1
+            }):Play()
+            for _, child in ipairs(outgoing:GetDescendants()) do
+                if child:IsA("TextLabel") or child:IsA("TextButton") then
+                    TweenService:Create(child, info, {TextTransparency = 1}):Play()
+                elseif child:IsA("Frame") then
+                    TweenService:Create(child, info, {BackgroundTransparency = 1}):Play()
+                end
+            end
+            task.delay(duration, function()
+                if modeAnimationId == animationId then
+                    outgoing.Visible = false
+                    outgoing.Position = UDim2.fromOffset(0, 0)
+                    outgoing.BackgroundTransparency = 0
+                    for _, child in ipairs(outgoing:GetDescendants()) do
+                        if child:IsA("TextLabel") or child:IsA("TextButton") then
+                            child.TextTransparency = 0
+                        elseif child:IsA("Frame") then
+                            child.BackgroundTransparency = 0
+                        end
+                    end
+                end
+            end)
             status.Position = UDim2.fromOffset(3, 100)
             TweenService:Create(autoTeleportTrack,
                 TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
