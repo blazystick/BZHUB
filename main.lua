@@ -797,6 +797,16 @@ local function updateCategoryLogoColors()
             if glow then
                 glow.TextColor3 = coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL
             end
+            local automationIcon = logo:FindFirstChild("AutomationIcon")
+            if automationIcon then
+                for _, part in ipairs(automationIcon:GetDescendants()) do
+                    if part:IsA("Frame") then
+                        part.BackgroundColor3 = iconColor
+                    elseif part:IsA("UIStroke") then
+                        part.Color = iconColor
+                    end
+                end
+            end
             if halo then
                 local outline = halo:FindFirstChildOfClass("UIStroke")
                 if outline then
@@ -821,17 +831,6 @@ local function createCategoryLogo(parent, categoryName)
     local primary = coloredCategoryLogos and colors.Accent or neutral
     local secondary = coloredCategoryLogos and colors.Secondary or neutral
 
-    local glyphs = {
-        Home = "⌂",
-        Automation = "⚡",
-        Information = "ⓘ",
-        Settings = "⚙",
-        Upgrades = "✧",
-        Dashboard = "◉",
-        EVENT = "✦"
-    }
-    local glyph = glyphs[categoryName] or "✧"
-
     local halo = create("Frame", {
         Name = "Halo",
         Position = UDim2.fromOffset(5, 6),
@@ -843,34 +842,89 @@ local function createCategoryLogo(parent, categoryName)
     local haloStroke = stroke(halo, coloredCategoryLogos and colors.Tertiary or neutral, 0.78)
     haloStroke.Thickness = 1
 
-    create("TextLabel", {
-        Name = "GlyphGlow",
-        Position = UDim2.fromOffset(0, -2),
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Text = glyph,
-        TextColor3 = secondary,
-        TextTransparency = 0.72,
-        TextSize = 19,
-        Font = Enum.Font.GothamBold,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        ZIndex = 30
-    }, logo)
+    if categoryName == "Automation" then
+        -- Compact, recolorable workflow/network mark; all pieces stay inside the halo.
+        local icon = create("Frame", {
+            Name = "AutomationIcon",
+            Position = UDim2.fromOffset(5, 6),
+            Size = UDim2.fromOffset(16, 16),
+            BackgroundTransparency = 1,
+            ZIndex = 31
+        }, logo)
 
-    create("TextLabel", {
-        Name = "Glyph",
-        Position = UDim2.fromOffset(0, -2),
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Text = glyph,
-        TextColor3 = primary,
-        TextSize = 18,
-        Font = Enum.Font.GothamBold,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        ZIndex = 31
-    }, logo)
+        local function node(name, x, y, size)
+            local dot = create("Frame", {
+                Name = name,
+                Position = UDim2.fromOffset(x, y),
+                Size = UDim2.fromOffset(size, size),
+                BackgroundColor3 = primary,
+                BorderSizePixel = 0,
+                ZIndex = 33
+            }, icon)
+            round(dot, size)
+            stroke(dot, coloredCategoryLogos and colors.Secondary or neutral, 0.15).Thickness = 1
+        end
+
+        local function connector(name, x, y, width, rotation)
+            local line = create("Frame", {
+                Name = name,
+                Position = UDim2.fromOffset(x, y),
+                Size = UDim2.fromOffset(width, 1.5),
+                Rotation = rotation,
+                BackgroundColor3 = primary,
+                BorderSizePixel = 0,
+                ZIndex = 32
+            }, icon)
+            round(line, 3)
+        end
+
+        connector("LinkLeft", 2, 6, 6, -38)
+        connector("LinkRight", 8, 6, 6, 38)
+        connector("LinkBottom", 6, 9, 5, 90)
+        node("NodeTop", 6, 0, 4)
+        node("NodeLeft", 0, 9, 4)
+        node("NodeRight", 12, 9, 4)
+        node("NodeCenter", 6, 6, 5)
+    else
+        local glyphs = {
+            Home = "⌂",
+            Information = "ⓘ",
+            Settings = "⚙",
+            Upgrades = "✧",
+            Dashboard = "◉",
+            EVENT = "✦"
+        }
+        local glyph = glyphs[categoryName] or "✧"
+
+        create("TextLabel", {
+            Name = "GlyphGlow",
+            Position = UDim2.fromOffset(0, -2),
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Text = glyph,
+            TextColor3 = secondary,
+            TextTransparency = 0.72,
+            TextSize = 19,
+            Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            ZIndex = 30
+        }, logo)
+
+        create("TextLabel", {
+            Name = "Glyph",
+            Position = UDim2.fromOffset(0, -2),
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Text = glyph,
+            TextColor3 = primary,
+            TextSize = 18,
+            Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            ZIndex = 31
+        }, logo)
+    end
 
     return logo
 end
