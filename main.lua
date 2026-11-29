@@ -13,6 +13,11 @@ local SUPPORTED_GAMES = {
     [95082159892680] = "+1 Speed Keyboard Escape | Candy & Chocolate",
 }
 
+-- Universe fallback: some game sessions may run on a different PlaceId.
+local SUPPORTED_UNIVERSES = {
+    [9584852943] = "+1 Speed Keyboard Escape | Candy & Chocolate",
+}
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -657,6 +662,7 @@ local destroy = windowButton(
 --==================================================
 
 local detectedGame = SUPPORTED_GAMES[game.PlaceId]
+    or SUPPORTED_UNIVERSES[game.GameId]
 local gameSupported = detectedGame ~= nil
 
 if gameSupported then
