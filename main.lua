@@ -897,9 +897,7 @@ local function createCategory(name, text, y, isBottom)
 
     round(button, 10)
     button:SetAttribute("CategoryLabel", text)
-    if name ~= "Automation" then
-        createCategoryLogo(button, name)
-    end
+    createCategoryLogo(button, name)
 
     local indicator = create("Frame", {
         Name = "NeonIndicator",
@@ -1765,17 +1763,18 @@ local function setGridOpacityFromX(x)
     updateInterfaceGrid()
 end
 local gridDragging = false
+local externalConnections = {}
+externalConnections[#externalConnections + 1] = UserInputService.InputChanged:Connect(function(input)
+    if gridDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then setGridOpacityFromX(input.Position.X) end
+end)
+externalConnections[#externalConnections + 1] = UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then gridDragging = false end
+end)
 gridTrack.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         gridDragging = true
         setGridOpacityFromX(input.Position.X)
     end
-end)
-UserInputService.InputChanged:Connect(function(input)
-    if gridDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then setGridOpacityFromX(input.Position.X) end
-end)
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then gridDragging = false end
 end)
 gridTrack.Activated:Connect(function() setGridOpacityFromX(UserInputService:GetMouseLocation().X) end)
 interfaceGridToggle.Activated:Connect(function()
@@ -3463,7 +3462,23 @@ local function destroyGUI()
 
     RunService:UnbindFromRenderStep("BZHUB_Render")
 
-    screenGui:Destroy()
+    for _, connection in ipairs(externalConnections) do
+        if connection.Connected then
+            connection:Disconnect()
+        end
+    end
+    table.clear(externalConnections)
+
+    for _, animation in ipairs(glowTweens or {}) do
+        pcall(function() animation:Cancel() end)
+    end
+    table.clear(glowTweens or {})
+
+    -- ScreenGui owns the loading overlay, main window, Dynamic Island,
+    -- side panels, grid, glow layers and every other BZHUB visual.
+    if screenGui and screenGui.Parent then
+        screenGui:Destroy()
+    end
 end
 
 --==================================================
@@ -3733,8 +3748,14 @@ task.spawn(function()
     progressTween.Completed:Wait()
     
     -- Modül indirilip GUI'ye eklenene kadar %95'te bekle.
-    while not gameModuleLoadFinished do
+    while not gameModuleLoadFinished and not destroyed do
         task.wait(0.05)
+    end
+
+    if destroyed then
+        connection:Disconnect()
+        progress:Destroy()
+        return
     end
     
     -- Modül tamamlandı, yüklemeyi bitir.
