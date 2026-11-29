@@ -913,7 +913,7 @@ local function createCategory(name, text, y, isBottom)
         Size = UDim2.new(1, 0, 0, 40),
         BackgroundColor3 = THEMES[theme].Category,
         BorderSizePixel = 0,
-        Text = text,
+        Text = "       " .. text,
         TextColor3 = Color3.fromRGB(195, 205, 220),
         TextSize = 11,
         Font = Enum.Font.GothamMedium,
@@ -1742,8 +1742,8 @@ local function startInterfaceGradientMotion()
 end
 
 local function updateInterfaceGrid()
-    interfaceGrid.Visible = interfaceGridEnabled
-    local transparency = 1 - interfaceGridOpacity * 0.34
+    interfaceGrid.Visible = false
+    local transparency = 1
     for _, line in ipairs(interfaceGrid:GetChildren()) do
         if line:IsA("Frame") then
             tween(line, 0.22, {BackgroundTransparency = interfaceGridEnabled and transparency or 1}, Enum.EasingStyle.Quint)
@@ -1754,6 +1754,7 @@ startInterfaceGradientMotion()
 
 local interfaceGridSetting = create("Frame", {Name = "InterfaceGridSetting", Position = UDim2.fromOffset(15, 210),
     Size = UDim2.new(1, -30, 0, 78), BackgroundColor3 = THEMES[theme].Card, BorderSizePixel = 0, ZIndex = 24}, settingsPage)
+interfaceGridSetting.Visible = false
 round(interfaceGridSetting, 9)
 local interfaceGridStroke = stroke(interfaceGridSetting, THEMES[theme].Border, 0.55)
 local interfaceGridTitle = label(interfaceGridSetting, "Title", translate("InterfaceGridTitle"), UDim2.fromOffset(11, 7), UDim2.new(1, -100, 0, 17), 10)
@@ -1810,7 +1811,7 @@ end)
 
 local languageButton = create("TextButton", {
     Name = "OpenLanguage",
-    Position = UDim2.fromOffset(15, 300),
+    Position = UDim2.fromOffset(15, 220),
     Size = UDim2.new(1, -30, 0, 48),
     BackgroundColor3 = Color3.fromRGB(17, 21, 28),
     BorderSizePixel = 0,
@@ -3568,7 +3569,7 @@ buttonHover(
 -- underneath the navigation buttons and other foreground controls.
 local glow = create("Frame", {
     Name = "MouseGlow",
-    Size = UDim2.fromOffset(260, 260),
+    Size = UDim2.fromOffset(170, 170),
     AnchorPoint = Vector2.new(0.5, 0.5),
     BackgroundTransparency = 1,
     ZIndex = 27
@@ -3576,17 +3577,17 @@ local glow = create("Frame", {
 
 glowLayers = glowLayers or {}
 local glowSettings = {
-    {260, 0.992},
-    {232, 0.989},
-    {204, 0.985},
-    {178, 0.980},
-    {152, 0.974},
-    {128, 0.966},
-    {104, 0.955},
-    {82, 0.940},
-    {62, 0.920},
-    {44, 0.895},
-    {26, 0.865}
+    {170, 0.997},
+    {150, 0.996},
+    {130, 0.994},
+    {110, 0.992},
+    {92, 0.989},
+    {76, 0.985},
+    {62, 0.980},
+    {48, 0.974},
+    {36, 0.966},
+    {26, 0.955},
+    {18, 0.940}
 }
 
 for index, setting in ipairs(glowSettings) do
