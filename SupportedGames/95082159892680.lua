@@ -467,76 +467,46 @@ function GameModule.Register(api)
         local speedRowScale = make("UIScale", {Scale = 1}, speedRow)
         local teleportRowScale = make("UIScale", {Scale = 1}, modeRow)
 
-        -- Both controls keep their own row: Speed Boost starts at the top,
-        -- while Auto Teleport waits directly underneath it.
+        -- The two rows exchange fixed slots. The teleport row starts below
+        -- Speed Boost and slides into its exact position when enabled.
+        speedRow.Position = UDim2.fromOffset(0, 0)
+        modeRow.Position = UDim2.fromOffset(0, 96)
+        speedRow.Visible = true
+        modeRow.Visible = true
+
         local function updateMode()
             modeAnimationId += 1
             local animationId = modeAnimationId
-            local duration = 0.38
-            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
-
-            local function fadeRow(row, transparency)
-                for _, child in ipairs(row:GetDescendants()) do
-                    if child:IsA("TextLabel") or child:IsA("TextButton") then
-                        TweenService:Create(child, info, {TextTransparency = transparency}):Play()
-                    elseif child:IsA("Frame") then
-                        TweenService:Create(child, info, {BackgroundTransparency = transparency}):Play()
-                    end
-                end
-            end
+            local duration = 0.32
+            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
             if teleportEnabled then
-                -- Teleport rises from the lower slot into Speed Boost's slot.
-                modeRow.Visible = true
-                modeRow.Position = UDim2.fromOffset(0, 96)
-                teleportRowScale.Scale = 0.88
-                speedRow.Visible = true
+                -- Remove Speed Boost from the top slot, then move Teleport up.
+                speedRow.Visible = false
                 speedRow.Position = UDim2.fromOffset(0, 0)
                 speedRowScale.Scale = 1
 
-                TweenService:Create(modeRow, info, {Position = UDim2.fromOffset(0, 0)}):Play()
-                TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
-                TweenService:Create(speedRow, info, {
-                    Position = UDim2.fromOffset(0, -18),
-                    BackgroundTransparency = 1
+                modeRow.Visible = true
+                modeRow.Position = UDim2.fromOffset(0, 96)
+                teleportRowScale.Scale = 0.9
+                TweenService:Create(modeRow, info, {
+                    Position = UDim2.fromOffset(0, 0)
                 }):Play()
-                TweenService:Create(speedRowScale, info, {Scale = 0.82}):Play()
-                fadeRow(speedRow, 1)
-
-                task.delay(duration, function()
-                    if modeAnimationId == animationId then
-                        speedRow.Visible = false
-                        speedRow.Position = UDim2.fromOffset(0, 0)
-                        speedRow.BackgroundTransparency = 0
-                        speedRowScale.Scale = 1
-                        for _, child in ipairs(speedRow:GetDescendants()) do
-                            if child:IsA("TextLabel") or child:IsA("TextButton") then child.TextTransparency = 0 end
-                            if child:IsA("Frame") then child.BackgroundTransparency = 0 end
-                        end
-                    end
-                end)
+                TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
             else
-                -- Teleport returns to the lower slot as Speed Boost reappears above.
+                -- Teleport slides back down while Speed Boost returns above it.
                 speedRow.Visible = true
-                speedRow.Position = UDim2.fromOffset(0, -18)
-                speedRowScale.Scale = 0.82
-                speedRow.BackgroundTransparency = 1
-                fadeRow(speedRow, 1)
-
+                speedRow.Position = UDim2.fromOffset(0, -12)
+                speedRowScale.Scale = 0.9
                 TweenService:Create(speedRow, info, {
-                    Position = UDim2.fromOffset(0, 0),
-                    BackgroundTransparency = 0
+                    Position = UDim2.fromOffset(0, 0)
                 }):Play()
                 TweenService:Create(speedRowScale, info, {Scale = 1}):Play()
-                TweenService:Create(modeRow, info, {Position = UDim2.fromOffset(0, 96)}):Play()
-                TweenService:Create(teleportRowScale, info, {Scale = 0.88}):Play()
 
-                task.delay(duration, function()
-                    if modeAnimationId == animationId then
-                        modeRow.Position = UDim2.fromOffset(0, 96)
-                        teleportRowScale.Scale = 1
-                    end
-                end)
+                TweenService:Create(modeRow, info, {
+                    Position = UDim2.fromOffset(0, 96)
+                }):Play()
+                TweenService:Create(teleportRowScale, info, {Scale = 0.9}):Play()
             end
 
             status.Position = UDim2.fromOffset(3, 190)
@@ -558,6 +528,14 @@ function GameModule.Register(api)
                     status.Text = "Speed Boost mode selected."
                 end
             end
+
+            task.delay(duration, function()
+                if modeAnimationId ~= animationId then return end
+                speedRow.Position = UDim2.fromOffset(0, 0)
+                speedRowScale.Scale = 1
+                modeRow.Position = UDim2.fromOffset(0, teleportEnabled and 0 or 96)
+                teleportRowScale.Scale = 1
+            end)
         end
 
         autoTeleportButton.MouseButton1Click:Connect(function()
