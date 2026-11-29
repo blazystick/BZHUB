@@ -825,8 +825,8 @@ end
 local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
-        Position = UDim2.fromOffset(4, 11),
-        Size = UDim2.fromOffset(16, 16),
+        Position = UDim2.fromOffset(4, 10),
+        Size = UDim2.fromOffset(18, 18),
         BackgroundTransparency = 1,
         ZIndex = 29
     }, parent)
@@ -836,7 +836,7 @@ local function createCategoryLogo(parent, categoryName)
     local function part(name, position, size, rotation, radius)
         local colorIndex = (#logo:GetChildren() % #logoPalette) + 1
         local item = create("Frame", {
-            Name = "LogoPart",
+            Name = name,
             Position = position,
             Size = size,
             Rotation = rotation or 0,
@@ -853,7 +853,7 @@ local function createCategoryLogo(parent, categoryName)
         part("RoofLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(9, 2), -42, 2)
         part("RoofRight", UDim2.fromOffset(8, 5), UDim2.fromOffset(9, 2), 42, 2)
         part("House", UDim2.fromOffset(4, 8), UDim2.fromOffset(11, 8), 0, 2)
-        part("Door", UDim2.fromOffset(8, 11), UDim2.fromOffset(3, 5), 0, 1).BackgroundColor3 = THEMES[theme].Dark
+        part("Door", UDim2.fromOffset(8, 11), UDim2.fromOffset(3, 5), 0, 1).BackgroundColor3 = colors.Dark
     elseif categoryName == "Information" then
         local ring = create("Frame", {
             Name = "LogoStroke",
@@ -863,35 +863,43 @@ local function createCategoryLogo(parent, categoryName)
             ZIndex = 30
         }, logo)
         round(ring, 10)
-        stroke(ring, coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL, 1.5)
+        stroke(ring, coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL, 1.7)
         part("InfoDot", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 2), 0, 2)
         part("InfoStem", UDim2.fromOffset(8, 8), UDim2.fromOffset(2, 6), 0, 2)
     elseif categoryName == "Settings" then
-        part("GearCore", UDim2.fromOffset(6, 6), UDim2.fromOffset(7, 7), 0, 7)
-        part("GearTop", UDim2.fromOffset(8, 1), UDim2.fromOffset(3, 4), 0, 1)
-        part("GearBottom", UDim2.fromOffset(8, 14), UDim2.fromOffset(3, 4), 0, 1)
-        part("GearLeft", UDim2.fromOffset(1, 8), UDim2.fromOffset(4, 3), 0, 1)
-        part("GearRight", UDim2.fromOffset(13, 8), UDim2.fromOffset(4, 3), 0, 1)
+        -- Three adjustment sliders: a clearer settings symbol than the tiny gear.
+        part("SliderTrack1", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 2), 0, 2)
+        part("SliderTrack2", UDim2.fromOffset(2, 9), UDim2.fromOffset(14, 2), 0, 2)
+        part("SliderTrack3", UDim2.fromOffset(2, 14), UDim2.fromOffset(14, 2), 0, 2)
+        part("SliderKnob1", UDim2.fromOffset(5, 2), UDim2.fromOffset(4, 6), 0, 2)
+        part("SliderKnob2", UDim2.fromOffset(10, 7), UDim2.fromOffset(4, 6), 0, 2)
+        part("SliderKnob3", UDim2.fromOffset(4, 12), UDim2.fromOffset(4, 6), 0, 2)
     elseif categoryName == "Automation" then
-        part("CircuitWire", UDim2.fromOffset(3, 8), UDim2.fromOffset(12, 2), 0, 2)
-        part("CircuitNodeA", UDim2.fromOffset(0, 6), UDim2.fromOffset(6, 6), 0, 6)
-        part("CircuitNodeB", UDim2.fromOffset(6, 6), UDim2.fromOffset(6, 6), 0, 6)
-        part("CircuitNodeC", UDim2.fromOffset(12, 6), UDim2.fromOffset(6, 6), 0, 6)
+        -- Connected nodes with a central control point.
+        part("AutoWireH", UDim2.fromOffset(3, 8), UDim2.fromOffset(12, 2), 0, 2)
+        part("AutoWireV", UDim2.fromOffset(8, 3), UDim2.fromOffset(2, 12), 0, 2)
+        part("AutoNodeTop", UDim2.fromOffset(6, 1), UDim2.fromOffset(6, 6), 0, 6)
+        part("AutoNodeLeft", UDim2.fromOffset(1, 6), UDim2.fromOffset(6, 6), 0, 6)
+        part("AutoNodeRight", UDim2.fromOffset(11, 6), UDim2.fromOffset(6, 6), 0, 6)
+        part("AutoNodeBottom", UDim2.fromOffset(6, 11), UDim2.fromOffset(6, 6), 0, 6)
     elseif categoryName == "Upgrades" then
-        part("UpgradeStem", UDim2.fromOffset(8, 5), UDim2.fromOffset(2, 11), 0, 2)
+        part("UpgradeStem", UDim2.fromOffset(8, 6), UDim2.fromOffset(2, 10), 0, 2)
         part("UpgradeLeft", UDim2.fromOffset(3, 4), UDim2.fromOffset(7, 2), 45, 2)
         part("UpgradeRight", UDim2.fromOffset(8, 4), UDim2.fromOffset(7, 2), -45, 2)
-        part("UpgradeBase", UDim2.fromOffset(4, 14), UDim2.fromOffset(10, 2), 0, 2)
+        part("UpgradeBase", UDim2.fromOffset(4, 15), UDim2.fromOffset(10, 2), 0, 2)
     elseif categoryName == "Dashboard" then
-        part("GaugeBase", UDim2.fromOffset(2, 9), UDim2.fromOffset(14, 2), 0, 2)
-        part("GaugeLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(2, 6), -35, 2)
-        part("GaugeRight", UDim2.fromOffset(14, 5), UDim2.fromOffset(2, 6), 35, 2)
-        part("GaugeNeedle", UDim2.fromOffset(8, 4), UDim2.fromOffset(2, 7), 25, 2)
+        part("GaugeArcLeft", UDim2.fromOffset(3, 6), UDim2.fromOffset(2, 8), -25, 2)
+        part("GaugeArcTop", UDim2.fromOffset(5, 3), UDim2.fromOffset(8, 2), 0, 2)
+        part("GaugeArcRight", UDim2.fromOffset(13, 6), UDim2.fromOffset(2, 8), 25, 2)
+        part("GaugeBase", UDim2.fromOffset(3, 13), UDim2.fromOffset(12, 2), 0, 2)
+        part("GaugeNeedle", UDim2.fromOffset(9, 6), UDim2.fromOffset(2, 7), 28, 2)
     elseif categoryName == "EVENT" then
-        part("EventVertical", UDim2.fromOffset(8, 2), UDim2.fromOffset(2, 14), 0, 2)
-        part("EventHorizontal", UDim2.fromOffset(2, 8), UDim2.fromOffset(14, 2), 0, 2)
-        part("EventDiagonalA", UDim2.fromOffset(4, 4), UDim2.fromOffset(11, 2), 45, 2)
-        part("EventDiagonalB", UDim2.fromOffset(4, 12), UDim2.fromOffset(11, 2), -45, 2)
+        -- Calendar page with binding rings and a highlighted event marker.
+        part("CalendarBody", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 12), 0, 3)
+        part("CalendarTop", UDim2.fromOffset(2, 4), UDim2.fromOffset(14, 3), 0, 2)
+        part("CalendarRingL", UDim2.fromOffset(5, 1), UDim2.fromOffset(2, 5), 0, 2)
+        part("CalendarRingR", UDim2.fromOffset(11, 1), UDim2.fromOffset(2, 5), 0, 2)
+        part("EventMark", UDim2.fromOffset(7, 9), UDim2.fromOffset(4, 4), 45, 1)
     else
         part("GenericTop", UDim2.fromOffset(5, 1), UDim2.fromOffset(8, 2), 0, 2)
         part("GenericLeft", UDim2.fromOffset(2, 5), UDim2.fromOffset(2, 8), 0, 2)
@@ -923,6 +931,7 @@ local function createCategory(name, text, y, isBottom)
     }, navigation)
 
     round(button, 10)
+    button:SetAttribute("CategoryLabel", text)
     createCategoryLogo(button, name)
 
     local indicator = create("Frame", {
@@ -2585,6 +2594,17 @@ local function selectCategory(name)
             indicator.Visible = selected
             indicator.BackgroundTransparency = selected and 0 or 1
         end
+
+        -- Move the icon and label together so the active marker never
+        -- collides with either one. Keep labels dynamic for game categories.
+        local logo = button:FindFirstChild("CategoryLogo")
+        if logo then
+            tween(logo, 0.28, {
+                Position = UDim2.fromOffset(selected and 15 or 4, 10)
+            }, Enum.EasingStyle.Quint)
+        end
+        local categoryLabel = button:GetAttribute("CategoryLabel") or button.Name
+        button.Text = (selected and "          " or "       ") .. categoryLabel
     end
 
     if oldPage then
