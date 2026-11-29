@@ -645,6 +645,17 @@ main = create("Frame", {
 
 round(main, 20)
 
+-- Soft multi-stop surface gradient: the active theme controls every stop.
+local mainSurfaceGradient = create("UIGradient", {
+    Name = "MainSurfaceGradient",
+    Rotation = 28,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, THEMES[theme].Dark),
+        ColorSequenceKeypoint.new(0.48, THEMES[theme].Category),
+        ColorSequenceKeypoint.new(1, THEMES[theme].Panel)
+    })
+}, main)
+
 create("UISizeConstraint", {
     MinSize = MIN_SIZE,
     MaxSize = MAX_SIZE
@@ -973,6 +984,15 @@ local content = create("Frame", {
 
 round(content, 15)
 stroke(content, Color3.fromRGB(34, 42, 54), 0.3)
+local contentSurfaceGradient = create("UIGradient", {
+    Name = "ContentSurfaceGradient",
+    Rotation = 135,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, THEMES[theme].Panel),
+        ColorSequenceKeypoint.new(0.52, THEMES[theme].Card),
+        ColorSequenceKeypoint.new(1, THEMES[theme].Dark)
+    })
+}, content)
 
 --==================================================
 -- HOME PAGE
@@ -1021,6 +1041,15 @@ local homeCard = create("Frame", {
 }, homePage)
 
 round(homeCard, 11)
+local homeCardGradient = create("UIGradient", {
+    Name = "HomeCardGradient",
+    Rotation = 12,
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, THEMES[theme].Card),
+        ColorSequenceKeypoint.new(0.55, THEMES[theme].Category),
+        ColorSequenceKeypoint.new(1, THEMES[theme].Panel)
+    })
+}, homeCard)
 
 local homeCardTitle = label(
     homeCard, "CardTitle", translate("HomeCardTitle"),
@@ -1637,12 +1666,40 @@ local interfaceGridOpacity = 0.45
 local interfaceGrid = create("Frame", {Name = "InterfaceGrid", Size = UDim2.fromScale(1, 1),
     BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 22}, main)
 for x = 18, 900, 24 do
-    create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(160, 190, 220), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+    local line = create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 1, 1, 0),
+        BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+    create("UIGradient", {
+        Name = "GridGradient",
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, THEMES[theme].Accent),
+            ColorSequenceKeypoint.new(0.5, THEMES[theme].Secondary),
+            ColorSequenceKeypoint.new(1, THEMES[theme].Tertiary)
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.55),
+            NumberSequenceKeypoint.new(0.5, 0.08),
+            NumberSequenceKeypoint.new(1, 0.55)
+        })
+    }, line)
 end
 for y = 18, 700, 24 do
-    create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1),
-        BackgroundColor3 = Color3.fromRGB(160, 190, 220), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+    local line = create("Frame", {Name = "GridLine", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1),
+        BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 22}, interfaceGrid)
+    create("UIGradient", {
+        Name = "GridGradient",
+        Rotation = 0,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, THEMES[theme].Accent),
+            ColorSequenceKeypoint.new(0.5, THEMES[theme].Secondary),
+            ColorSequenceKeypoint.new(1, THEMES[theme].Tertiary)
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.55),
+            NumberSequenceKeypoint.new(0.5, 0.08),
+            NumberSequenceKeypoint.new(1, 0.55)
+        })
+    }, line)
 end
 local function updateInterfaceGrid()
     interfaceGrid.Visible = interfaceGridEnabled
@@ -2268,8 +2325,33 @@ local function applyTheme(name)
     end
 
     main.BackgroundColor3 = colors.Dark
+    mainSurfaceGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, colors.Dark),
+        ColorSequenceKeypoint.new(0.48, colors.Category),
+        ColorSequenceKeypoint.new(1, colors.Panel)
+    })
     content.BackgroundColor3 = colors.Panel
+    contentSurfaceGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, colors.Panel),
+        ColorSequenceKeypoint.new(0.52, colors.Card),
+        ColorSequenceKeypoint.new(1, colors.Dark)
+    })
     homeCard.BackgroundColor3 = colors.Card
+    homeCardGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, colors.Card),
+        ColorSequenceKeypoint.new(0.55, colors.Category),
+        ColorSequenceKeypoint.new(1, colors.Panel)
+    })
+    for _, gridLine in ipairs(interfaceGrid:GetChildren()) do
+        local gridGradient = gridLine:FindFirstChild("GridGradient")
+        if gridGradient then
+            gridGradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, colors.Accent),
+                ColorSequenceKeypoint.new(0.5, colors.Secondary),
+                ColorSequenceKeypoint.new(1, colors.Tertiary)
+            })
+        end
+    end
     logoColorSetting.BackgroundColor3 = colors.Card
     logoColorDescription.TextColor3 = colors.Muted
     interfaceGridSetting.BackgroundColor3 = colors.Card
