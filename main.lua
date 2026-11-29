@@ -1764,6 +1764,7 @@ local function setGridOpacityFromX(x)
 end
 local gridDragging = false
 local externalConnections = {}
+local glowTweens = {}
 externalConnections[#externalConnections + 1] = UserInputService.InputChanged:Connect(function(input)
     if gridDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then setGridOpacityFromX(input.Position.X) end
 end)
@@ -3565,7 +3566,7 @@ for index, setting in ipairs(glowSettings) do
 end
 
 local hovering = false
-local glowTweens = {}
+glowTweens = {}
 local glowTarget = Vector2.zero
 local glowCurrent = Vector2.zero
 local lastGlowUpdate = os.clock()
