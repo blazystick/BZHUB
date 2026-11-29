@@ -810,7 +810,7 @@ end
 local function createCategoryLogo(parent, categoryName)
     local logo = create("Frame", {
         Name = "CategoryLogo",
-        Position = UDim2.fromOffset(4, 5),
+        Position = UDim2.fromOffset(8, 8),
         Size = UDim2.fromOffset(22, 24),
         BackgroundTransparency = 1,
         ZIndex = 29
@@ -904,8 +904,8 @@ local function createCategory(name, text, y, isBottom)
     if name == "Automation" then
         create("TextLabel", {
             Name = "CategoryText",
-            Position = UDim2.fromOffset(45, 0),
-            Size = UDim2.new(1, -51, 1, 0),
+            Position = UDim2.fromOffset(34, 0),
+            Size = UDim2.new(1, -40, 1, 0),
             BackgroundTransparency = 1,
             Text = text,
             TextColor3 = Color3.fromRGB(195, 205, 220),
@@ -2584,13 +2584,21 @@ local function selectCategory(name)
         -- Move the icon and label together so the active marker never
         -- collides with either one. Keep labels dynamic for game categories.
         local logo = button:FindFirstChild("CategoryLogo")
-        if logo then
+        if logo and buttonName ~= "Automation" then
             tween(logo, 0.28, {
                 Position = UDim2.fromOffset(selected and 16 or 5, 9)
             }, Enum.EasingStyle.Quint)
         end
         local categoryLabel = button:GetAttribute("CategoryLabel") or button.Name
-        button.Text = (selected and "          " or "       ") .. categoryLabel
+        if buttonName == "Automation" then
+            local label = button:FindFirstChild("CategoryText")
+            if label then
+                label.Text = string.upper(categoryLabel)
+            end
+            button.Text = ""
+        else
+            button.Text = (selected and "          " or "       ") .. categoryLabel
+        end
     end
 
     if oldPage then
