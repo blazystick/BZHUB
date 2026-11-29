@@ -789,20 +789,21 @@ local navigation = create("Frame", {
 }, main)
 
 local function updateCategoryLogoColors()
+    local colors = THEMES[theme]
+    local palette = {colors.Accent, colors.Secondary, colors.Tertiary}
     for _, button in pairs(categoryButtons) do
         local logo = button:FindFirstChild("CategoryLogo")
         if logo then
             for _, part in ipairs(logo:GetDescendants()) do
                 if part.Name == "LogoPart" then
+                    local colorIndex = part:GetAttribute("LogoColorIndex") or 1
                     part.BackgroundColor3 = coloredCategoryLogos
-                        and THEMES[theme].Accent
+                        and palette[((colorIndex - 1) % #palette) + 1]
                         or LOGO_NEUTRAL
                 elseif part.Name == "LogoStroke" then
                     local outline = part:FindFirstChildOfClass("UIStroke")
                     if outline then
-                        outline.Color = coloredCategoryLogos
-                            and THEMES[theme].Accent
-                            or LOGO_NEUTRAL
+                        outline.Color = coloredCategoryLogos and colors.Secondary or LOGO_NEUTRAL
                     end
                 end
             end
