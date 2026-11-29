@@ -515,7 +515,6 @@ local islandDot
 
 local categoryButtons = {}
 local pages = {}
-local shadows = {}
 
 --==================================================
 -- SCREEN GUI (TOPMOST)
@@ -660,37 +659,6 @@ create("UISizeConstraint", {
     MinSize = MIN_SIZE,
     MaxSize = MAX_SIZE
 }, main)
-
---==================================================
--- SHADOW
---==================================================
-
-for i = 1, 6 do
-    local offset = i * 10
-
-    local shadow = create("Frame", {
-        Name = "Shadow_" .. i,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = NORMAL_POSITION,
-        Size = UDim2.fromOffset(
-            NORMAL_SIZE.X.Offset + offset,
-            NORMAL_SIZE.Y.Offset + offset
-        ),
-        BackgroundColor3 = Color3.new(0, 0, 0),
-        BackgroundTransparency = 0.76 + (i * 0.035),
-        BorderSizePixel = 0,
-        Visible = false,
-        ZIndex = i
-    }, screenGui)
-
-    round(shadow, 30)
-
-    table.insert(shadows, {
-        Frame = shadow,
-        Transparency = shadow.BackgroundTransparency,
-        Offset = offset
-    })
-end
 
 --==================================================
 -- BRAND AND STATUS
@@ -3309,12 +3277,6 @@ local function minimizeGUI()
 
     fadeVisuals(mainVisuals, 0.38, true)
 
-    for _, data in ipairs(shadows) do
-        tween(data.Frame, 0.38, {
-            BackgroundTransparency = 1
-        })
-    end
-
     tween(main, 0.55, {
         Size = UDim2.fromOffset(125, 42),
         Position = ISLAND_POSITION,
@@ -3406,12 +3368,6 @@ local function restoreGUI(reset)
     }, Enum.EasingStyle.Quint)
 
     fadeVisuals(mainVisuals, 0.5, false)
-
-    for _, data in ipairs(shadows) do
-        tween(data.Frame, 0.6, {
-            BackgroundTransparency = data.Transparency
-        })
-    end
 
     mainAnimation.Completed:Wait()
 
@@ -3545,12 +3501,6 @@ local function destroyGUI()
         end
     end
 
-    for _, data in ipairs(shadows) do
-        addFade(data.Frame, {
-            BackgroundTransparency = 1
-        })
-    end
-
     task.wait(0.5)
 
     RunService:UnbindFromRenderStep("BZHUB_Render")
@@ -3676,18 +3626,6 @@ RunService:BindToRenderStep(
     function()
         if destroyed or not screenGui.Parent then
             return
-        end
-
-        -- SHADOW TRACKING
-        for _, data in ipairs(shadows) do
-            if main.Visible then
-                data.Frame.Position = main.Position
-
-                data.Frame.Size = UDim2.fromOffset(
-                    main.AbsoluteSize.X + data.Offset,
-                    main.AbsoluteSize.Y + data.Offset
-                )
-            end
         end
 
         -- SIDE PANEL POSITIONING
@@ -3908,11 +3846,6 @@ task.spawn(function()
         Scale = 0.9
     }, main)
 
-    for _, data in ipairs(shadows) do
-        data.Frame.Visible = true
-        data.Frame.BackgroundTransparency = 1
-    end
-
     tween(main, 0.65, {
         Size = NORMAL_SIZE,
         BackgroundTransparency = 0
@@ -3921,12 +3854,6 @@ task.spawn(function()
     tween(mainScale, 0.65, {
         Scale = 1
     }, Enum.EasingStyle.Back)
-
-    for _, data in ipairs(shadows) do
-        tween(data.Frame, 0.65, {
-            BackgroundTransparency = data.Transparency
-        })
-    end
 
     task.wait(0.7)
 
