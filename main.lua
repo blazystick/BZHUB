@@ -821,7 +821,7 @@ local function createCategoryLogo(parent, categoryName)
         Home = "⌂",
         Information = "ⓘ",
         Settings = "⚙",
-        Automation = "⟳",
+        Automation = "↻",
         Upgrades = "✧",
         Dashboard = "◉",
         EVENT = "✦"
