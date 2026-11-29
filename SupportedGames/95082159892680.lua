@@ -2,29 +2,487 @@ local GameModule = {}
 
 function GameModule.Register(api)
     api.AddCategory("Automation", "AUTOMATION", function(page)
-        local title = Instance.new("TextLabel")
-        title.Name = "AutomationTitle"
-        title.BackgroundTransparency = 1
-        title.Position = UDim2.fromOffset(18, 16)
-        title.Size = UDim2.new(1, -36, 0, 32)
-        title.Font = Enum.Font.GothamBold
-        title.Text = "AUTOMATION"
-        title.TextColor3 = Color3.fromRGB(235, 240, 250)
-        title.TextSize = 18
-        title.TextXAlignment = Enum.TextXAlignment.Left
-        title.Parent = page
+        local Players = game:GetService("Players")
+        local RunService = game:GetService("RunService")
+        local UserInputService = game:GetService("UserInputService")
+        local player = Players.LocalPlayer
+        local playerGui = player:WaitForChild("PlayerGui")
 
-        local description = Instance.new("TextLabel")
-        description.Name = "AutomationDescription"
-        description.BackgroundTransparency = 1
-        description.Position = UDim2.fromOffset(18, 52)
-        description.Size = UDim2.new(1, -36, 0, 24)
-        description.Font = Enum.Font.Gotham
-        description.Text = "Automation features will be added here."
-        description.TextColor3 = Color3.fromRGB(145, 155, 170)
-        description.TextSize = 12
-        description.TextXAlignment = Enum.TextXAlignment.Left
-        description.Parent = page
+        local accent = Color3.fromRGB(75, 174, 255)
+        local panelColor = Color3.fromRGB(13, 17, 25)
+        local cardColor = Color3.fromRGB(20, 26, 37)
+        local textColor = Color3.fromRGB(235, 240, 250)
+        local mutedColor = Color3.fromRGB(145, 155, 170)
+        local borderColor = Color3.fromRGB(48, 61, 80)
+
+        local function make(className, properties, parent)
+            local object = Instance.new(className)
+            for key, value in pairs(properties) do
+                object[key] = value
+            end
+            object.Parent = parent
+            return object
+        end
+
+        local function corner(object, radius)
+            make("UICorner", {CornerRadius = UDim.new(0, radius)}, object)
+        end
+
+        local function outline(object, transparency)
+            make("UIStroke", {
+                Color = borderColor,
+                Transparency = transparency or 0.25,
+                Thickness = 1
+            }, object)
+        end
+
+        local function makeLabel(parent, name, value, position, size, fontSize, color, bold)
+            return make("TextLabel", {
+                Name = name,
+                BackgroundTransparency = 1,
+                Position = position,
+                Size = size,
+                Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+                Text = value,
+                TextColor3 = color or textColor,
+                TextSize = fontSize,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Center
+            }, parent)
+        end
+
+        local oldPicker = playerGui:FindFirstChild("BZHUB_WorldPicker")
+        if oldPicker then oldPicker:Destroy() end
+
+        local header = makeLabel(page, "AutomationTitle", "AUTO FARM WINS",
+            UDim2.fromOffset(18, 14), UDim2.new(1, -36, 0, 30), 18, textColor, true)
+        local subtitle = makeLabel(page, "AutomationDescription",
+            "Configure your farming preferences and movement options.",
+            UDim2.fromOffset(18, 45), UDim2.new(1, -36, 0, 22), 12, mutedColor, false)
+
+        local card = make("Frame", {
+            Name = "AutoFarmCard",
+            Position = UDim2.fromOffset(18, 82),
+            Size = UDim2.new(1, -36, 0, 280),
+            BackgroundColor3 = panelColor,
+            BorderSizePixel = 0
+        }, page)
+        corner(card, 12)
+        outline(card, 0.18)
+
+        local mainToggle = make("TextButton", {
+            Name = "AutoFarmToggle",
+            Position = UDim2.fromOffset(14, 13),
+            Size = UDim2.new(1, -28, 0, 44),
+            BackgroundColor3 = cardColor,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Text = "",
+        }, card)
+        corner(mainToggle, 9)
+        outline(mainToggle, 0.35)
+
+        makeLabel(mainToggle, "ToggleTitle", "AUTO FARM WINS",
+            UDim2.fromOffset(13, 0), UDim2.new(1, -75, 1, 0), 13, textColor, true)
+
+        local mainState = make("TextLabel", {
+            Name = "ToggleState",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -13, 0.5, 0),
+            Size = UDim2.fromOffset(48, 22),
+            BackgroundColor3 = Color3.fromRGB(65, 70, 80),
+            BorderSizePixel = 0,
+            Font = Enum.Font.GothamBold,
+            Text = "OFF",
+            TextColor3 = textColor,
+            TextSize = 10
+        }, mainToggle)
+        corner(mainState, 7)
+
+        local options = make("Frame", {
+            Name = "FarmOptions",
+            Position = UDim2.fromOffset(14, 68),
+            Size = UDim2.new(1, -28, 0, 198),
+            BackgroundTransparency = 1
+        }, card)
+
+        local speedRow = make("Frame", {
+            Name = "SpeedBoostRow",
+            Size = UDim2.new(1, 0, 0, 88),
+            BackgroundColor3 = cardColor,
+            BorderSizePixel = 0
+        }, options)
+        corner(speedRow, 9)
+
+        makeLabel(speedRow, "SpeedBoostTitle", "SPEED BOOST",
+            UDim2.fromOffset(12, 7), UDim2.new(1, -145, 0, 20), 12, textColor, true)
+        makeLabel(speedRow, "SpeedBoostHint", "Movement multiplier",
+            UDim2.fromOffset(12, 27), UDim2.new(1, -145, 0, 17), 10, mutedColor, false)
+
+        local worldButton = make("TextButton", {
+            Name = "WorldSelector",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -10, 0, 12),
+            Size = UDim2.fromOffset(122, 28),
+            BackgroundColor3 = Color3.fromRGB(31, 40, 55),
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = Enum.Font.GothamSemibold,
+            Text = "Select World  v",
+            TextColor3 = textColor,
+            TextSize = 10
+        }, speedRow)
+        corner(worldButton, 7)
+        outline(worldButton, 0.4)
+
+        local sliderTrack = make("Frame", {
+            Name = "SpeedTrack",
+            Position = UDim2.fromOffset(12, 62),
+            Size = UDim2.new(1, -88, 0, 6),
+            BackgroundColor3 = Color3.fromRGB(49, 57, 71),
+            BorderSizePixel = 0
+        }, speedRow)
+        corner(sliderTrack, 5)
+
+        local sliderFill = make("Frame", {
+            Name = "SpeedFill",
+            Size = UDim2.new(0, 0, 1, 0),
+            BackgroundColor3 = accent,
+            BorderSizePixel = 0
+        }, sliderTrack)
+        corner(sliderFill, 5)
+
+        local sliderKnob = make("Frame", {
+            Name = "SpeedKnob",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.fromOffset(13, 13),
+            BackgroundColor3 = Color3.fromRGB(245, 248, 255),
+            BorderSizePixel = 0
+        }, sliderTrack)
+        corner(sliderKnob, 10)
+
+        local speedValue = makeLabel(speedRow, "SpeedValue", "1.0x",
+            UDim2.new(1, -66, 0, 52), UDim2.fromOffset(54, 25), 11, accent, true)
+        speedValue.TextXAlignment = Enum.TextXAlignment.Right
+
+        local modeRow = make("Frame", {
+            Name = "MovementModeRow",
+            Position = UDim2.fromOffset(0, 98),
+            Size = UDim2.new(1, 0, 0, 54),
+            BackgroundColor3 = cardColor,
+            BorderSizePixel = 0
+        }, options)
+        corner(modeRow, 9)
+
+        makeLabel(modeRow, "ModeTitle", "MOVEMENT MODE",
+            UDim2.fromOffset(12, 0), UDim2.new(1, -130, 1, 0), 11, textColor, true)
+
+        local autoTeleportButton = make("TextButton", {
+            Name = "AutoTeleportToggle",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -10, 0.5, 0),
+            Size = UDim2.fromOffset(112, 32),
+            BackgroundColor3 = Color3.fromRGB(43, 49, 61),
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = Enum.Font.GothamBold,
+            Text = "AUTO TELEPORT  OFF",
+            TextColor3 = textColor,
+            TextSize = 9
+        }, modeRow)
+        corner(autoTeleportButton, 7)
+
+        local status = makeLabel(options, "FarmStatus", "Farm is disabled.",
+            UDim2.fromOffset(3, 160), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
+
+        local farmEnabled = false
+        local teleportEnabled = false
+        local speedMultiplier = 1
+        local selectedWorld = nil
+        local draggingSlider = false
+        local speedConnection = nil
+        local originalSpeeds = {}
+
+        local function setSpeed(value)
+            speedMultiplier = math.clamp(value, 1, 10)
+            local alpha = (speedMultiplier - 1) / 9
+            sliderFill.Size = UDim2.new(alpha, 0, 1, 0)
+            sliderKnob.Position = UDim2.new(alpha, 0, 0.5, 0)
+            speedValue.Text = string.format("%.1fx", speedMultiplier)
+        end
+
+        local function updateWorldButton()
+            local name = selectedWorld or "Select World"
+            if #name > 13 then name = string.sub(name, 1, 11) .. ".." end
+            worldButton.Text = name .. "  v"
+        end
+
+        local pickerGui = make("ScreenGui", {
+            Name = "BZHUB_WorldPicker",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 10020,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        }, playerGui)
+
+        local pickerBackdrop = make("TextButton", {
+            Name = "Backdrop",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            Text = "",
+            AutoButtonColor = false,
+            Visible = false,
+            ZIndex = 1
+        }, pickerGui)
+
+        local picker = make("Frame", {
+            Name = "WorldPickerPanel",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(300, 340),
+            BackgroundColor3 = panelColor,
+            BorderSizePixel = 0,
+            Visible = false,
+            ZIndex = 2
+        }, pickerGui)
+        corner(picker, 13)
+        outline(picker, 0.12)
+
+        makeLabel(picker, "PickerTitle", "SELECT WORLD",
+            UDim2.fromOffset(16, 12), UDim2.new(1, -50, 0, 26), 14, textColor, true).ZIndex = 3
+
+        local closePicker = make("TextButton", {
+            Name = "ClosePicker",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -10, 0, 10),
+            Size = UDim2.fromOffset(28, 28),
+            BackgroundColor3 = cardColor,
+            BorderSizePixel = 0,
+            Text = "X",
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            TextColor3 = mutedColor,
+            ZIndex = 3
+        }, picker)
+        corner(closePicker, 7)
+
+        local worldList = make("ScrollingFrame", {
+            Name = "WorldList",
+            Position = UDim2.fromOffset(12, 50),
+            Size = UDim2.new(1, -24, 1, -62),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = accent,
+            CanvasSize = UDim2.fromOffset(0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ZIndex = 3
+        }, picker)
+        make("UIListLayout", {
+            Padding = UDim.new(0, 7),
+            SortOrder = Enum.SortOrder.LayoutOrder
+        }, worldList)
+
+        local function listWorlds()
+            local found = {}
+            local seen = {}
+            local function add(name)
+                if type(name) == "string" and #name > 0 and not seen[name] then
+                    seen[name] = true
+                    table.insert(found, name)
+                end
+            end
+
+            local worldContainer = workspace:FindFirstChild("Worlds")
+                or workspace:FindFirstChild("worlds")
+                or workspace:FindFirstChild("Maps")
+            if worldContainer then
+                for _, child in ipairs(worldContainer:GetChildren()) do
+                    add(child.Name)
+                end
+            end
+
+            for _, child in ipairs(workspace:GetChildren()) do
+                if child:IsA("Folder") and (string.find(string.lower(child.Name), "world")
+                    or string.find(string.lower(child.Name), "zone")) then
+                    add(child.Name)
+                end
+            end
+
+            table.sort(found)
+            return found
+        end
+
+        local function refreshWorlds()
+            for _, child in ipairs(worldList:GetChildren()) do
+                if child:IsA("TextButton") then child:Destroy() end
+            end
+
+            local worlds = listWorlds()
+            if #worlds == 0 then
+                local empty = makeLabel(worldList, "EmptyWorlds",
+                    "No worlds detected in the current game.", UDim2.fromOffset(4, 4),
+                    UDim2.new(1, -8, 0, 42), 11, mutedColor, false)
+                empty.TextWrapped = true
+                empty.ZIndex = 4
+                return
+            end
+
+            for index, worldName in ipairs(worlds) do
+                local item = make("TextButton", {
+                    Name = "World_" .. index,
+                    Size = UDim2.new(1, -4, 0, 36),
+                    BackgroundColor3 = selectedWorld == worldName and Color3.fromRGB(34, 66, 91) or cardColor,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Font = Enum.Font.GothamSemibold,
+                    Text = worldName,
+                    TextColor3 = textColor,
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    ZIndex = 4
+                }, worldList)
+                corner(item, 7)
+                make("UIPadding", {PaddingLeft = UDim.new(0, 11)}, item)
+                item.MouseButton1Click:Connect(function()
+                    selectedWorld = worldName
+                    updateWorldButton()
+                    picker.Visible = false
+                    pickerBackdrop.Visible = false
+                    refreshWorlds()
+                end)
+            end
+        end
+
+        local function setPickerVisible(visible)
+            picker.Visible = visible
+            pickerBackdrop.Visible = visible
+            if visible then
+                refreshWorlds()
+            end
+        end
+
+        worldButton.MouseButton1Click:Connect(function()
+            if farmEnabled then setPickerVisible(true) end
+        end)
+        closePicker.MouseButton1Click:Connect(function() setPickerVisible(false) end)
+        pickerBackdrop.MouseButton1Click:Connect(function() setPickerVisible(false) end)
+
+        local function stopSpeedBoost()
+            if speedConnection then
+                speedConnection:Disconnect()
+                speedConnection = nil
+            end
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if humanoid and originalSpeeds[humanoid] then
+                humanoid.WalkSpeed = originalSpeeds[humanoid]
+            end
+        end
+
+        local function startSpeedBoost()
+            if speedConnection then speedConnection:Disconnect() end
+            speedConnection = RunService.Heartbeat:Connect(function()
+                if not farmEnabled or teleportEnabled then return end
+                local character = player.Character
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                if humanoid then
+                    if not originalSpeeds[humanoid] then
+                        originalSpeeds[humanoid] = humanoid.WalkSpeed
+                    end
+                    humanoid.WalkSpeed = originalSpeeds[humanoid] * speedMultiplier
+                end
+            end)
+        end
+
+        local function updateMode()
+            speedRow.Visible = not teleportEnabled
+            autoTeleportButton.Text = teleportEnabled and "AUTO TELEPORT  ON" or "AUTO TELEPORT  OFF"
+            autoTeleportButton.BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 91, 73) or Color3.fromRGB(43, 49, 61)
+            if farmEnabled then
+                if teleportEnabled then
+                    stopSpeedBoost()
+                    status.Text = "Auto Teleport mode selected."
+                else
+                    startSpeedBoost()
+                    status.Text = "Speed Boost mode selected."
+                end
+            end
+        end
+
+        autoTeleportButton.MouseButton1Click:Connect(function()
+            if not farmEnabled then return end
+            teleportEnabled = not teleportEnabled
+            updateMode()
+        end)
+
+        local function setFarmEnabled(enabled)
+            farmEnabled = enabled
+            options.Visible = enabled
+            mainState.Text = enabled and "ON" or "OFF"
+            mainState.BackgroundColor3 = enabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(65, 70, 80)
+            mainToggle.BackgroundColor3 = enabled and Color3.fromRGB(24, 43, 49) or cardColor
+            if enabled then
+                status.Text = teleportEnabled and "Auto Teleport mode selected." or "Speed Boost mode selected."
+                updateMode()
+            else
+                stopSpeedBoost()
+                setPickerVisible(false)
+                status.Text = "Farm is disabled."
+            end
+        end
+
+        mainToggle.MouseButton1Click:Connect(function()
+            setFarmEnabled(not farmEnabled)
+        end)
+
+        local function updateSlider(input)
+            local alpha = math.clamp(
+                (input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X,
+                0, 1
+            )
+            setSpeed(1 + alpha * 9)
+        end
+
+        sliderTrack.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                draggingSlider = true
+                updateSlider(input)
+            end
+        end)
+        sliderKnob.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                draggingSlider = true
+                updateSlider(input)
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement
+                or input.UserInputType == Enum.UserInputType.Touch) then
+                updateSlider(input)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                draggingSlider = false
+            end
+        end)
+
+        setSpeed(1)
+        options.Visible = false
+
+        page.AncestryChanged:Connect(function(_, parent)
+            if not parent then
+                stopSpeedBoost()
+                if pickerGui and pickerGui.Parent then pickerGui:Destroy() end
+            end
+        end)
     end)
 end
 
