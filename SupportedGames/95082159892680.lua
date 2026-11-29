@@ -177,7 +177,7 @@ function GameModule.Register(api)
         local modeRow = make("Frame", {
             Name = "MovementModeRow",
             Position = UDim2.fromOffset(0, 96),
-            Size = UDim2.new(1, -138, 0, 88),
+            Size = UDim2.new(1, 0, 0, 88),
             Visible = true,
             BackgroundColor3 = Color3.fromRGB(29, 37, 52),
             BorderSizePixel = 0
@@ -471,6 +471,7 @@ function GameModule.Register(api)
         -- Speed Boost and slides into its exact position when enabled.
         speedRow.Position = UDim2.fromOffset(0, 0)
         modeRow.Position = UDim2.fromOffset(0, 96)
+        modeRow.Size = UDim2.new(1, 0, 0, 88)
         speedRow.Visible = true
         modeRow.Visible = true
 
@@ -488,9 +489,11 @@ function GameModule.Register(api)
 
                 modeRow.Visible = true
                 modeRow.Position = UDim2.fromOffset(0, 96)
-                teleportRowScale.Scale = 0.9
+                modeRow.Size = UDim2.new(1, 0, 0, 88)
+                teleportRowScale.Scale = 1
                 TweenService:Create(modeRow, info, {
-                    Position = UDim2.fromOffset(0, 0)
+                    Position = UDim2.fromOffset(0, 0),
+                    Size = speedRow.Size
                 }):Play()
                 TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
             else
@@ -504,9 +507,10 @@ function GameModule.Register(api)
                 TweenService:Create(speedRowScale, info, {Scale = 1}):Play()
 
                 TweenService:Create(modeRow, info, {
-                    Position = UDim2.fromOffset(0, 96)
+                    Position = UDim2.fromOffset(0, 96),
+                    Size = UDim2.new(1, 0, 0, 88)
                 }):Play()
-                TweenService:Create(teleportRowScale, info, {Scale = 0.9}):Play()
+                TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
             end
 
             status.Position = UDim2.fromOffset(3, 190)
@@ -534,6 +538,7 @@ function GameModule.Register(api)
                 speedRow.Position = UDim2.fromOffset(0, 0)
                 speedRowScale.Scale = 1
                 modeRow.Position = UDim2.fromOffset(0, teleportEnabled and 0 or 96)
+                modeRow.Size = teleportEnabled and speedRow.Size or UDim2.new(1, 0, 0, 88)
                 teleportRowScale.Scale = 1
             end)
         end
