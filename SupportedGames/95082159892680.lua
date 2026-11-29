@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 31
+-- BZHUB Automation module revision 32
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -68,7 +68,7 @@ function GameModule.Register(api)
             Size = UDim2.new(1, -36, 0, 280),
             BackgroundColor3 = panelColor,
             BorderSizePixel = 0,
-            ClipsDescendants = false
+            ClipsDescendants = true
         }, page)
         corner(card, 12)
         outline(card, 0.18)
@@ -185,20 +185,37 @@ function GameModule.Register(api)
         makeLabel(modeRow, "ModeTitle", "MOVEMENT MODE",
             UDim2.fromOffset(12, 0), UDim2.new(1, -130, 1, 0), 11, textColor, true)
 
+        makeLabel(modeRow, "AutoTeleportTitle", "AUTO TELEPORT",
+            UDim2.fromOffset(12, 0), UDim2.new(1, -90, 1, 0), 11, textColor, true)
+
+        local autoTeleportTrack = make("Frame", {
+            Name = "AutoTeleportSwitch",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -12, 0.5, 0),
+            Size = UDim2.fromOffset(48, 25),
+            BackgroundColor3 = Color3.fromRGB(55, 61, 73),
+            BorderSizePixel = 0
+        }, modeRow)
+        corner(autoTeleportTrack, 13)
+
+        local autoTeleportKnob = make("Frame", {
+            Name = "SwitchKnob",
+            Position = UDim2.fromOffset(3, 3),
+            Size = UDim2.fromOffset(19, 19),
+            BackgroundColor3 = Color3.fromRGB(240, 244, 250),
+            BorderSizePixel = 0
+        }, autoTeleportTrack)
+        corner(autoTeleportKnob, 12)
+
         local autoTeleportButton = make("TextButton", {
             Name = "AutoTeleportToggle",
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -10, 0.5, 0),
-            Size = UDim2.fromOffset(112, 32),
-            BackgroundColor3 = Color3.fromRGB(43, 49, 61),
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
+            Text = "",
             AutoButtonColor = false,
-            Font = Enum.Font.GothamBold,
-            Text = "AUTO TELEPORT  OFF",
-            TextColor3 = textColor,
-            TextSize = 9
-        }, modeRow)
-        corner(autoTeleportButton, 7)
+            ZIndex = 5
+        }, autoTeleportTrack)
 
         local status = makeLabel(options, "FarmStatus", "Farm is disabled.",
             UDim2.fromOffset(3, 160), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
@@ -209,13 +226,21 @@ function GameModule.Register(api)
         local selectedWorld = nil
         local draggingSlider = false
         local speedConnection = nil
+        local mouse = player:GetMouse()
+        local previousMouseIcon = mouse.Icon
+        local sliderHovering = false
         local originalSpeeds = {}
 
         local function setSpeed(value)
             speedMultiplier = math.clamp(value, 1, 10)
             local alpha = (speedMultiplier - 1) / 9
-            sliderFill.Size = UDim2.new(alpha, 0, 1, 0)
-            sliderKnob.Position = UDim2.new(alpha, 0, 0.5, 0)
+            local info = TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            TweenService:Create(sliderFill, info, {
+                Size = UDim2.new(alpha, 0, 1, 0)
+            }):Play()
+            TweenService:Create(sliderKnob, info, {
+                Position = UDim2.new(alpha, 0, 0.5, 0)
+            }):Play()
             speedValue.Text = string.format("%.1fx", speedMultiplier)
         end
 
@@ -365,7 +390,9 @@ function GameModule.Register(api)
         end
 
         worldButton.MouseButton1Click:Connect(function()
-            if farmEnabled then setPickerVisible(true) end
+            if options.Visible and speedRow.Visible then
+                setPickerVisible(true)
+            end
         end)
         closePicker.MouseButton1Click:Connect(function() setPickerVisible(false) end)
         pickerBackdrop.MouseButton1Click:Connect(function() setPickerVisible(false) end)
@@ -401,8 +428,14 @@ function GameModule.Register(api)
             speedRow.Visible = not teleportEnabled
             modeRow.Position = teleportEnabled and UDim2.fromOffset(0, 68) or UDim2.fromOffset(0, 98)
             status.Position = teleportEnabled and UDim2.fromOffset(3, 130) or UDim2.fromOffset(3, 160)
-            autoTeleportButton.Text = teleportEnabled and "AUTO TELEPORT  ON" or "AUTO TELEPORT  OFF"
-            autoTeleportButton.BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 91, 73) or Color3.fromRGB(43, 49, 61)
+            TweenService:Create(autoTeleportTrack,
+                TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                    BackgroundColor3 = teleportEnabled and Color3.fromRGB(34, 150, 105) or Color3.fromRGB(55, 61, 73)
+                }):Play()
+            TweenService:Create(autoTeleportKnob,
+                TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                    Position = teleportEnabled and UDim2.fromOffset(26, 3) or UDim2.fromOffset(3, 3)
+                }):Play()
             if farmEnabled then
                 if teleportEnabled then
                     stopSpeedBoost()
@@ -415,7 +448,7 @@ function GameModule.Register(api)
         end
 
         autoTeleportButton.MouseButton1Click:Connect(function()
-            if not farmEnabled then return end
+            if not options.Visible then return end
             teleportEnabled = not teleportEnabled
             updateMode()
         end)
@@ -440,30 +473,33 @@ function GameModule.Register(api)
             end
         end
 
+        local optionAnimationId = 0
         local function animateOptions(show)
+            optionAnimationId += 1
+            local thisAnimation = optionAnimationId
+
             for _, tween in ipairs(optionTweens) do
                 pcall(function() tween:Cancel() end)
             end
             table.clear(optionTweens)
 
+            local duration = 0.26
+            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
             if show then
                 options.Visible = true
-                options.Position = UDim2.fromOffset(14, 39)
+                options.Position = UDim2.fromOffset(14, 68)
                 for object, values in pairs(optionTransparency) do
                     if object and object.Parent then
-                        for property in pairs(values) do
-                            object[property] = 1
+                        for property, original in pairs(values) do
+                            object[property] = original
                         end
                     end
                 end
-                card.Size = UDim2.new(1, -36, 0, 70)
             end
 
-            local duration = 0.28
-            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-            local targetCardHeight = show and 280 or 70
             local cardTween = TweenService:Create(card, info, {
-                Size = UDim2.new(1, -36, 0, targetCardHeight)
+                Size = UDim2.new(1, -36, 0, show and 280 or 70)
             })
             table.insert(optionTweens, cardTween)
             cardTween:Play()
@@ -488,7 +524,9 @@ function GameModule.Register(api)
 
             if not show then
                 task.delay(duration, function()
-                    options.Visible = farmEnabled
+                    if optionAnimationId == thisAnimation and farmEnabled then
+                        options.Visible = false
+                    end
                 end)
             end
         end
@@ -536,6 +574,19 @@ function GameModule.Register(api)
                 updateSlider(input)
             end
         end)
+        local function setSliderHover(hovered)
+            if sliderHovering == hovered then return end
+            sliderHovering = hovered
+            mouse.Icon = hovered and "rbxasset://SystemCursors/PointingHand" or previousMouseIcon
+        end
+        sliderTrack.MouseEnter:Connect(function() setSliderHover(true) end)
+        sliderTrack.MouseLeave:Connect(function()
+            if not draggingSlider then setSliderHover(false) end
+        end)
+        sliderKnob.MouseEnter:Connect(function() setSliderHover(true) end)
+        sliderKnob.MouseLeave:Connect(function()
+            if not draggingSlider then setSliderHover(false) end
+        end)
         UserInputService.InputChanged:Connect(function(input)
             if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement
                 or input.UserInputType == Enum.UserInputType.Touch) then
@@ -557,6 +608,7 @@ function GameModule.Register(api)
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
                 stopSpeedBoost()
+                mouse.Icon = previousMouseIcon
                 if pickerGui and pickerGui.Parent then pickerGui:Destroy() end
             end
         end)
