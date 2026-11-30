@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 38
+-- BZHUB Automation module revision 39
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -10,38 +10,56 @@ function GameModule.Register(api)
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
 
-        -- Neutralize the Stage 3 KillBall locally and keep doing so if it respawns.
-        local killBallRemovalConnection
+        -- Keep the Stage 3 KillBall anchored and non-blocking locally.
+        -- If the game unanchors any part, immediately anchor it again.
+        local killBallConnections = {}
         task.spawn(function()
             local npcFolder = workspace:WaitForChild("NPC & Piege", 15)
             local ballFolder = npcFolder and npcFolder:WaitForChild("Ball1", 15)
             if not ballFolder then return end
 
-            local function neutralizeKillBall(object)
+            local configuredParts = setmetatable({}, {__mode = "k"})
+
+            local function configureKillBall(object)
                 if not object or object.Name ~= "KillBall" then return end
-                pcall(function()
-                    for _, descendant in ipairs(object:GetDescendants()) do
-                        if descendant:IsA("BasePart") then
-                            descendant.CanTouch = false
-                            descendant.CanCollide = false
-                            descendant.CanQuery = false
+
+                local function configurePart(part)
+                    if not part:IsA("BasePart") or configuredParts[part] then return end
+                    configuredParts[part] = true
+
+                    pcall(function()
+                        part.Anchored = true
+                        part.CanTouch = false
+                        part.CanCollide = false
+                        part.CanQuery = false
+                    end)
+
+                    table.insert(killBallConnections, part:GetPropertyChangedSignal("Anchored"):Connect(function()
+                        if part.Parent and not part.Anchored then
+                            pcall(function() part.Anchored = true end)
                         end
-                    end
-                    if object:IsA("BasePart") then
-                        object.CanTouch = false
-                        object.CanCollide = false
-                        object.CanQuery = false
-                    end
-                    object:Destroy()
-                end)
+                    end))
+                end
+
+                if object:IsA("BasePart") then
+                    configurePart(object)
+                end
+                for _, descendant in ipairs(object:GetDescendants()) do
+                    configurePart(descendant)
+                end
             end
 
-            neutralizeKillBall(ballFolder:FindFirstChild("KillBall"))
-            killBallRemovalConnection = ballFolder.DescendantAdded:Connect(function(descendant)
-                if descendant.Name == "KillBall" then
-                    neutralizeKillBall(descendant)
+            configureKillBall(ballFolder:FindFirstChild("KillBall"))
+            table.insert(killBallConnections, ballFolder.DescendantAdded:Connect(function(descendant)
+                local current = descendant
+                while current and current ~= ballFolder do
+                    if current.Name == "KillBall" then
+                        configureKillBall(current)
+                        break
+                    end
+                    current = current.Parent
                 end
-            end)
+            end))
         end)
 
         local accent = Color3.fromRGB(91, 190, 255)
