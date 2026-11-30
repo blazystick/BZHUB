@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 49
+-- BZHUB GUI-only module revision 50
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -115,7 +115,7 @@ function GameModule.Register(api)
 
         makeLabel(speedRow, "SpeedBoostTitle", "SPEED BOOST",
             UDim2.fromOffset(12, 7), UDim2.new(1, -145, 0, 20), 12, textColor, true)
-        makeLabel(speedRow, "SpeedBoostHint", "Movement multiplier",
+        makeLabel(speedRow, "SpeedBoostHint", "Additional movement speed",
             UDim2.fromOffset(12, 22), UDim2.new(1, -145, 0, 17), 10, mutedColor, false)
 
         local worldButton = make("TextButton", {
@@ -169,79 +169,100 @@ function GameModule.Register(api)
         local status = makeLabel(options, "FarmStatus", "Farm is OFF.",
             UDim2.fromOffset(3, 104), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
 
-        -- Independent, fixed status window (intentionally has no drag handlers).
+        -- Create the warning window only after an unsupported start attempt.
+        -- Fixed top-right placement; deliberately no drag handlers.
         local oldInfoGui = playerGui:FindFirstChild("BZHUB_InfoWindow")
         if oldInfoGui then oldInfoGui:Destroy() end
-        local infoGui = make("ScreenGui", {
-            Name = "BZHUB_InfoWindow",
-            ResetOnSpawn = false,
-            IgnoreGuiInset = true,
-            DisplayOrder = 10030,
-            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-        }, playerGui)
-        local infoPanel = make("Frame", {
-            Name = "InfoPanel",
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -18, 0, 18),
-            Size = UDim2.fromOffset(270, 92),
-            BackgroundColor3 = panelColor,
-            BorderSizePixel = 0
-        }, infoGui)
-        corner(infoPanel, 10)
-        outline(infoPanel, 0.18)
-        makeLabel(infoPanel, "InfoTitle", "BZHUB  /  LIVE STATUS",
-            UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 18), 10, accent, true)
-        local infoMessage = makeLabel(infoPanel, "InfoMessage", "Waiting for a farm action.",
-            UDim2.fromOffset(12, 31), UDim2.new(1, -24, 0, 50), 11, textColor, false)
-        infoMessage.TextYAlignment = Enum.TextYAlignment.Top
-
-        local function setInfo(message, warning)
-            infoMessage.Text = message
-            infoMessage.TextColor3 = warning and Color3.fromRGB(255, 130, 130) or textColor
-            infoPanel.BackgroundColor3 = warning and Color3.fromRGB(47, 20, 25) or panelColor
+        local infoGui, infoPanel
+        local warningSequence = 0
+        local function showUnsupportedWarning()
+            warningSequence += 1
+            local sequence = warningSequence
+            if not infoGui or not infoGui.Parent then
+                infoGui = make("ScreenGui", {
+                    Name = "BZHUB_InfoWindow", ResetOnSpawn = false,
+                    IgnoreGuiInset = true, DisplayOrder = 10030,
+                    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+                }, playerGui)
+                infoPanel = make("Frame", {
+                    Name = "InfoPanel", AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, -18, 0, 18),
+                    Size = UDim2.fromOffset(410, 164),
+                    BackgroundColor3 = Color3.fromRGB(78, 18, 27),
+                    BorderSizePixel = 0
+                }, infoGui)
+                corner(infoPanel, 13)
+                local stroke = outline(infoPanel, 0.02)
+                stroke.Color = Color3.fromRGB(255, 75, 85)
+                stroke.Thickness = 2
+                makeLabel(infoPanel, "InfoTitle", "BZHUB  /  IMPORTANT NOTICE",
+                    UDim2.fromOffset(18, 13), UDim2.new(1, -36, 0, 24), 13,
+                    Color3.fromRGB(255, 160, 160), true)
+                local warningTitle = makeLabel(infoPanel, "WarningTitle",
+                    "THIS STAGE IS NOT SUPPORTED YET",
+                    UDim2.fromOffset(18, 47), UDim2.new(1, -36, 0, 52), 18,
+                    Color3.fromRGB(255, 255, 255), true)
+                warningTitle.TextWrapped = true
+                local warningDetail = makeLabel(infoPanel, "WarningDetail",
+                    "Only World 1 / Win: 1 is currently supported.",
+                    UDim2.fromOffset(18, 108), UDim2.new(1, -36, 0, 34), 12,
+                    Color3.fromRGB(255, 205, 205), false)
+                warningDetail.TextWrapped = true
+            end
+            infoGui.Enabled = true
+            infoPanel.Position = UDim2.new(1, -18, 0, 18)
+            infoPanel.BackgroundColor3 = Color3.fromRGB(110, 20, 32)
+            task.spawn(function()
+                for _, offset in ipairs({-10, 10, -8, 8, -5, 5, 0}) do
+                    if sequence ~= warningSequence then return end
+                    local tween = TweenService:Create(infoPanel,
+                        TweenInfo.new(0.055, Enum.EasingStyle.Linear),
+                        {Position = UDim2.new(1, -18 + offset, 0, 18)})
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+                if sequence ~= warningSequence then return end
+                TweenService:Create(infoPanel, TweenInfo.new(0.35, Enum.EasingStyle.Quint), {
+                    BackgroundColor3 = Color3.fromRGB(65, 17, 25)
+                }):Play()
+            end)
         end
 
-        status:GetPropertyChangedSignal("Text"):Connect(function()
-            setInfo(status.Text, false)
-        end)
-
-        local warningSequence = 0
         local originalCardPosition = card.Position
         local originalCardColor = card.BackgroundColor3
         local originalToggleColor = mainToggle.BackgroundColor3
+        local cardWarningSequence = 0
         local function showWorldWarning()
-            warningSequence += 1
-            local sequence = warningSequence
-            setInfo("Select a world before enabling Auto Farm Wins.", true)
+            cardWarningSequence += 1
+            local sequence = cardWarningSequence
             task.spawn(function()
                 local red = Color3.fromRGB(145, 35, 45)
                 TweenService:Create(card, TweenInfo.new(0.12), {BackgroundColor3 = red}):Play()
                 TweenService:Create(mainToggle, TweenInfo.new(0.12), {BackgroundColor3 = red}):Play()
-                local offsets = {-7, 7, -5, 5, -2, 2, 0}
-                for _, offset in ipairs(offsets) do
-                    if sequence ~= warningSequence then return end
+                for _, offset in ipairs({-7, 7, -5, 5, -2, 2, 0}) do
+                    if sequence ~= cardWarningSequence then return end
                     local shake = TweenService:Create(card,
                         TweenInfo.new(0.045, Enum.EasingStyle.Linear),
                         {Position = originalCardPosition + UDim2.fromOffset(offset, 0)})
                     shake:Play()
                     shake.Completed:Wait()
                 end
-                if sequence ~= warningSequence then return end
-                TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quint),
-                    {BackgroundColor3 = originalCardColor, Position = originalCardPosition}):Play()
-                TweenService:Create(mainToggle, TweenInfo.new(0.22, Enum.EasingStyle.Quint),
-                    {BackgroundColor3 = originalToggleColor}):Play()
-                task.wait(0.24)
-                if sequence == warningSequence then
-                    setInfo("Farm is OFF. Choose a world, then enable Auto Farm Wins.", false)
-                end
+                if sequence ~= cardWarningSequence then return end
+                TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quint), {
+                    BackgroundColor3 = originalCardColor, Position = originalCardPosition
+                }):Play()
+                TweenService:Create(mainToggle, TweenInfo.new(0.22, Enum.EasingStyle.Quint), {
+                    BackgroundColor3 = originalToggleColor
+                }):Play()
             end)
         end
 
 
         -- Auto Farm Wins route
         local farmEnabled = false
-        local speedMultiplier = 5
+        local speedBoost = 60
+        local cachedHumanoid = nil
+        local baseWalkSpeed = nil
         local selectedWorld = nil
         local draggingSlider = false
         local mouse = player:GetMouse()
@@ -297,7 +318,11 @@ function GameModule.Register(api)
 
                 local function moveToXZ(targetX, targetZ, oldWins)
                     local started = os.clock()
-                    local maxSpeed = math.max(16, 16 * speedMultiplier)
+                    if cachedHumanoid ~= humanoid then
+                        cachedHumanoid = humanoid
+                        baseWalkSpeed = humanoid.WalkSpeed
+                    end
+                    local maxSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
                     local lastMove = 0
 
                     local function hardStop(humanoid, root)
@@ -417,12 +442,21 @@ function GameModule.Register(api)
         end
 
         local function setSpeed(value)
-            speedMultiplier = math.clamp(value, 5, 30)
-            local alpha = (speedMultiplier - 5) / 25
+            speedBoost = math.clamp(math.floor(value + 0.5), 60, 600)
+            local alpha = (speedBoost - 60) / 540
             local info = TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             TweenService:Create(sliderFill, info, {Size = UDim2.new(alpha, 0, 1, 0)}):Play()
             TweenService:Create(sliderKnob, info, {Position = UDim2.new(alpha, 0, 0.5, 0)}):Play()
-            speedValue.Text = string.format("%.0fx", speedMultiplier)
+            speedValue.Text = string.format("+%d", speedBoost)
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                if cachedHumanoid ~= humanoid then
+                    cachedHumanoid = humanoid
+                    baseWalkSpeed = humanoid.WalkSpeed
+                end
+                humanoid.WalkSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
+            end
         end
 
         local function updateWorldButton()
@@ -550,7 +584,6 @@ function GameModule.Register(api)
                     item.MouseButton1Click:Connect(function()
                         selectedWorld = "[ " .. worldName .. " ] Win: " .. win
                         worldButton.Text = selectedWorld
-                        setInfo("Selected " .. selectedWorld .. ". Auto Farm Wins is ready.", false)
                         for _, entry in ipairs(worldList:GetChildren()) do
                             if entry:IsA("TextButton") then
                                 entry.BackgroundColor3 = entry == item and Color3.fromRGB(34, 66, 91) or cardColor
@@ -706,14 +739,15 @@ function GameModule.Register(api)
             animateOptions(not enabled)
 
             if enabled then
-                if not selectedWorld then
+                if selectedWorld ~= "[ World 1 ] Win: 1" then
                     farmEnabled = false
                     mainState.Text = "OFF"
                     mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
                     mainToggle.BackgroundColor3 = cardColor
                     animateOptions(true)
-                    status.Text = "Farm is OFF. Select a world first."
+                    status.Text = "Farm is OFF. This stage is not supported yet."
                     showWorldWarning()
+                    showUnsupportedWarning()
                     return
                 end
                 status.Text = "Starting +1 Win route..."
@@ -737,7 +771,7 @@ function GameModule.Register(api)
                 (input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X,
                 0, 1
             )
-            setSpeed(5 + alpha * 25)
+            setSpeed(60 + alpha * 540)
         end
 
         sliderTrack.InputBegan:Connect(function(input)
@@ -780,7 +814,7 @@ function GameModule.Register(api)
             end
         end)
 
-        setSpeed(5)
+        setSpeed(60)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
         card.Size = UDim2.new(1, -36, 0, 180)
