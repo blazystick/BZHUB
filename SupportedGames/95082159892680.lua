@@ -29,7 +29,7 @@ function GameModule.Register(api)
         end
 
         local function outline(object, transparency)
-            make("UIStroke", {
+            return make("UIStroke", {
                 Color = borderColor,
                 Transparency = transparency or 0.25,
                 Thickness = 1
@@ -169,63 +169,90 @@ function GameModule.Register(api)
         local status = makeLabel(options, "FarmStatus", "Farm is OFF.",
             UDim2.fromOffset(3, 104), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
 
-        -- Create the warning window only after an unsupported start attempt.
-        -- Fixed top-right placement; deliberately no drag handlers.
+        -- Shared fixed info window: warning mode or live farm telemetry.
         local oldInfoGui = playerGui:FindFirstChild("BZHUB_InfoWindow")
         if oldInfoGui then oldInfoGui:Destroy() end
-        local infoGui, infoPanel
-        local warningSequence = 0
-        local function showUnsupportedWarning()
-            warningSequence += 1
-            local sequence = warningSequence
-            if not infoGui or not infoGui.Parent then
-                infoGui = make("ScreenGui", {
-                    Name = "BZHUB_InfoWindow", ResetOnSpawn = false,
-                    IgnoreGuiInset = true, DisplayOrder = 10030,
-                    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-                }, playerGui)
-                infoPanel = make("Frame", {
-                    Name = "InfoPanel", AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -18, 0, 18),
-                    Size = UDim2.fromOffset(410, 164),
-                    BackgroundColor3 = Color3.fromRGB(78, 18, 27),
-                    BorderSizePixel = 0
-                }, infoGui)
-                corner(infoPanel, 13)
-                local stroke = outline(infoPanel, 0.02)
-                stroke.Color = Color3.fromRGB(255, 75, 85)
-                stroke.Thickness = 2
-                makeLabel(infoPanel, "InfoTitle", "BZHUB  /  IMPORTANT NOTICE",
-                    UDim2.fromOffset(18, 13), UDim2.new(1, -36, 0, 24), 13,
-                    Color3.fromRGB(255, 160, 160), true)
-                local warningTitle = makeLabel(infoPanel, "WarningTitle",
-                    "THIS STAGE IS NOT SUPPORTED YET",
-                    UDim2.fromOffset(18, 47), UDim2.new(1, -36, 0, 52), 18,
-                    Color3.fromRGB(255, 255, 255), true)
-                warningTitle.TextWrapped = true
-                local warningDetail = makeLabel(infoPanel, "WarningDetail",
-                    "Only World 1 / Win: 1 is currently supported.",
-                    UDim2.fromOffset(18, 108), UDim2.new(1, -36, 0, 34), 12,
-                    Color3.fromRGB(255, 205, 205), false)
-                warningDetail.TextWrapped = true
+        local infoGui, infoPanel, infoTitle, infoDetail, infoPercent, progressFill
+        local infoSequence = 0
+
+        local function ensureInfoWindow()
+            if infoGui and infoGui.Parent then return end
+            infoGui = make("ScreenGui", {
+                Name = "BZHUB_InfoWindow", ResetOnSpawn = false,
+                IgnoreGuiInset = true, DisplayOrder = 10030,
+                ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+            }, playerGui)
+            infoPanel = make("Frame", {
+                Name = "InfoPanel", AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -18, 0, 18),
+                Size = UDim2.fromOffset(360, 154),
+                BackgroundColor3 = Color3.fromRGB(12, 19, 29),
+                BorderSizePixel = 0
+            }, infoGui)
+            corner(infoPanel, 13)
+            local edge = outline(infoPanel, 0.08)
+            edge.Color = accent
+            edge.Thickness = 1.5
+            makeLabel(infoPanel, "InfoBrand", "BZHUB  /  AUTO FARM",
+                UDim2.fromOffset(16, 10), UDim2.new(1, -32, 0, 18), 10, accent, true)
+            infoTitle = makeLabel(infoPanel, "InfoTitle", "INITIALIZING",
+                UDim2.fromOffset(16, 34), UDim2.new(1, -32, 0, 26), 16,
+                Color3.fromRGB(245, 248, 255), true)
+            infoDetail = makeLabel(infoPanel, "InfoDetail", "Preparing route...",
+                UDim2.fromOffset(16, 64), UDim2.new(1, -32, 0, 35), 11,
+                Color3.fromRGB(180, 194, 212), false)
+            local track = make("Frame", {
+                Name = "ProgressTrack", Position = UDim2.fromOffset(16, 111),
+                Size = UDim2.new(1, -32, 0, 9),
+                BackgroundColor3 = Color3.fromRGB(35, 45, 59),
+                BorderSizePixel = 0
+            }, infoPanel)
+            corner(track, 6)
+            progressFill = make("Frame", {
+                Name = "ProgressFill", Size = UDim2.new(0, 0, 1, 0),
+                BackgroundColor3 = accent, BorderSizePixel = 0
+            }, track)
+            corner(progressFill, 6)
+            infoPercent = makeLabel(infoPanel, "ProgressPercent", "0%",
+                UDim2.new(1, -52, 0, 126), UDim2.fromOffset(36, 16), 10,
+                Color3.fromRGB(220, 230, 242), true)
+            infoPercent.TextXAlignment = Enum.TextXAlignment.Right
+        end
+
+        local function setInfo(title, detail, percent, mode)
+            ensureInfoWindow()
+            infoSequence += 1
+            infoTitle.Text = title or "AUTO FARM"
+            infoDetail.Text = detail or ""
+            local value = math.clamp(tonumber(percent) or 0, 0, 100)
+            infoPercent.Text = string.format("%d%%", math.floor(value + 0.5))
+            progressFill.Size = UDim2.new(value / 100, 0, 1, 0)
+            if mode == "warning" then
+                infoPanel.BackgroundColor3 = Color3.fromRGB(65, 17, 25)
+                infoTitle.TextColor3 = Color3.fromRGB(255, 220, 220)
+            else
+                infoPanel.BackgroundColor3 = Color3.fromRGB(12, 19, 29)
+                infoTitle.TextColor3 = Color3.fromRGB(245, 248, 255)
             end
-            infoGui.Enabled = true
-            infoPanel.Position = UDim2.new(1, -18, 0, 18)
-            infoPanel.BackgroundColor3 = Color3.fromRGB(110, 20, 32)
-            task.spawn(function()
-                for _, offset in ipairs({-10, 10, -8, 8, -5, 5, 0}) do
-                    if sequence ~= warningSequence then return end
-                    local tween = TweenService:Create(infoPanel,
-                        TweenInfo.new(0.055, Enum.EasingStyle.Linear),
-                        {Position = UDim2.new(1, -18 + offset, 0, 18)})
-                    tween:Play()
-                    tween.Completed:Wait()
+        end
+
+        local function showUnsupportedWarning()
+            infoSequence += 1
+            local thisSequence = infoSequence
+            setInfo("STAGE NOT SUPPORTED",
+                "Only World 1 / Win: 1 is currently supported.", 0, "warning")
+            task.delay(5, function()
+                if infoSequence == thisSequence and infoGui and infoGui.Parent then
+                    infoGui:Destroy()
+                    infoGui, infoPanel, infoTitle, infoDetail, infoPercent, progressFill = nil, nil, nil, nil, nil, nil
                 end
-                if sequence ~= warningSequence then return end
-                TweenService:Create(infoPanel, TweenInfo.new(0.35, Enum.EasingStyle.Quint), {
-                    BackgroundColor3 = Color3.fromRGB(65, 17, 25)
-                }):Play()
             end)
+        end
+
+        local function clearInfoWindow()
+            infoSequence += 1
+            if infoGui and infoGui.Parent then infoGui:Destroy() end
+            infoGui, infoPanel, infoTitle, infoDetail, infoPercent, progressFill = nil, nil, nil, nil, nil, nil
         end
 
         local originalCardPosition = card.Position
@@ -319,8 +346,11 @@ function GameModule.Register(api)
                     return character, humanoid, root
                 end
 
-                local function moveToXZ(targetX, targetZ, oldWins)
+                local function moveToXZ(targetX, targetZ, oldWins, targetLabel)
                     local started = os.clock()
+                    local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                    local initialDistance = startRoot and (Vector2.new(targetX, targetZ) - Vector2.new(startRoot.Position.X, startRoot.Position.Z)).Magnitude or 0
+                    targetLabel = targetLabel or "destination"
                     local maxSpeed = 0
                     local lastMove = 0
 
@@ -355,6 +385,8 @@ function GameModule.Register(api)
                         local dx = targetX - root.Position.X
                         local dz = targetZ - root.Position.Z
                         local distance = math.sqrt(dx * dx + dz * dz)
+                        local progress = initialDistance > 0.01 and ((initialDistance - distance) / initialDistance * 100) or 100
+                        setInfo("MOVING TO " .. string.upper(targetLabel), string.format("Distance remaining: %.1f studs", distance), progress)
 
                         -- Apply the selected additive speed immediately, without acceleration tweening.
                         if cachedHumanoid ~= humanoid then
@@ -366,6 +398,7 @@ function GameModule.Register(api)
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
                             hardStop(humanoid, root)
+                            setInfo("ARRIVED", "Reached " .. targetLabel .. ".", 100)
                             return true
                         end
 
@@ -387,25 +420,29 @@ function GameModule.Register(api)
 
                     if not running() then break end
                     status.Text = "Route: aligning Z..."
+                    setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the Z axis.", 0)
 
                     -- First walk straight from spawn while keeping X fixed.
-                    moveToXZ(spawnPos.X, treadmillPos.Z)
+                    moveToXZ(spawnPos.X, treadmillPos.Z, nil, "treadmill (Z alignment)")
 
                     if not running() then break end
                     status.Text = "Route: aligning X..."
+                    setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the X axis.", 0)
 
                     -- Then keep Z fixed and align with the treadmill X.
-                    moveToXZ(treadmillPos.X, treadmillPos.Z)
+                    moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
 
                     if not running() then break end
 
                     while running() and player.Character == character do
                         local before = wins.Value
                         status.Text = "Route: going to +1 Win..."
+                        setInfo("GOING TO +1 WIN", "Moving from the treadmill to the WinBlock.", 0)
 
-                        local result = moveToXZ(winPos.X, winPos.Z, before)
+                        local result = moveToXZ(winPos.X, winPos.Z, before, "+1 Win block")
                         if result == "WIN" or wins.Value > before then
                             status.Text = "Win received — resetting..."
+                            setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
                             local humanoid = character:FindFirstChildOfClass("Humanoid")
                             if humanoid then
                                 humanoid:ChangeState(Enum.HumanoidStateType.Dead)
@@ -431,10 +468,12 @@ function GameModule.Register(api)
 
                         if not running() then break end
                         status.Text = "Win not received — returning to treadmill..."
-                        moveToXZ(treadmillPos.X, treadmillPos.Z)
+                        setInfo("WIN NOT RECEIVED", "Returning to the treadmill to retry.", 0)
+                        moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
                     end
 
                     if running() then
+                        setInfo("WAITING FOR RESPAWN", "Preparing the next farming cycle...", 100)
                         task.wait(0.2)
                         if player.Character == character then
                             player.CharacterAdded:Wait()
@@ -763,16 +802,14 @@ function GameModule.Register(api)
                     showUnsupportedWarning()
                     return
                 end
-                if infoGui and infoGui.Parent then
-                    infoGui:Destroy()
-                    infoGui = nil
-                    infoPanel = nil
-                end
+                clearInfoWindow()
+                setInfo("AUTO FARM STARTED", "Initializing the +1 Win route...", 0)
                 status.Text = "Starting +1 Win route..."
                 startFarm()
             else
                 stopFarm()
                 status.Text = "Farm is disabled."
+                clearInfoWindow()
             end
 
             if not enabled then
