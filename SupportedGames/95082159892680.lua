@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 41
+-- BZHUB Automation module revision 42
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -915,9 +915,15 @@ function GameModule.Register(api)
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
-                                local isStage2 = targetConfig.reward == 1
-                                local stage2Route, stage2ExitGate = isStage2 and getStage2GateRoute(root.Position, targetPosition) or nil
-                                local stage3Route = isStage3 and getStage3SideRoute(root.Position, targetPosition) or nil
+                                local isStage2 = targetConfig.reward == 3
+                                local stage2Route, stage2ExitGate
+                                if isStage2 then
+                                    stage2Route, stage2ExitGate = getStage2GateRoute(root.Position, targetPosition)
+                                end
+                                local stage3Route = isStage3 and getStage3SideRoute(
+                                    stage2ExitGate and (stage2ExitGate.Position + Vector3.new(0, 3, 0)) or root.Position,
+                                    targetPosition
+                                ) or nil
 
                                 if isStage2 and stage2Route then
                                     status.Text = "Stage 2: crossing entrance and pathfinding to Safe Zone..."
@@ -933,15 +939,24 @@ function GameModule.Register(api)
                                 local reached = false
                                 if teleportEnabled then
                                     if isStage2 and stage2Route then
-                                        for index, waypoint in ipairs(stage2Route) do
+                                        for _, waypoint in ipairs(stage2Route) do
                                             if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
                                             root.CFrame = CFrame.new(waypoint, targetPosition)
                                             task.wait(0.08)
                                         end
                                         if farmMovementToken == token and (farmEnabled or teleportEnabled) then
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
-                                            root.CFrame = landingCFrame
-                                            reached = true
+                                            if stage3Route then
+                                                for _, waypoint in ipairs(stage3Route) do
+                                                    if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
+                                                    root.CFrame = CFrame.new(waypoint, targetPosition)
+                                                    task.wait(0.08)
+                                                end
+                                            end
+                                            if farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                                root.CFrame = landingCFrame
+                                                reached = true
+                                            end
                                         end
                                     elseif isStage3 and stage3Route then
                                         for _, waypoint in ipairs(stage3Route) do
@@ -973,6 +988,17 @@ function GameModule.Register(api)
                                         end
                                         if reached then
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
+                                            if stage3Route then
+                                                for _, waypoint in ipairs(stage3Route) do
+                                                    if not moveRootTo(root, CFrame.new(waypoint, targetPosition),
+                                                        math.max(0.25, (root.Position - waypoint).Magnitude / (24 * speedMultiplier)), token) then
+                                                        reached = false
+                                                        break
+                                                    end
+                                                end
+                                            end
+                                        end
+                                        if reached then
                                             reached = moveRootTo(root, landingCFrame, 0.35, token)
                                         end
                                     elseif isStage3 and stage3Route then
