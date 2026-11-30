@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 45
+-- BZHUB Automation module revision 46
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -670,12 +670,14 @@ function GameModule.Register(api)
             if not humanoid then return false end
 
             local previousSpeed = humanoid.WalkSpeed
+            local baseSpeed = originalSpeeds[humanoid] or 16
             normalWalking = true
-            humanoid.WalkSpeed = originalSpeeds[humanoid] or 16
+            humanoid.WalkSpeed = baseSpeed * speedMultiplier
             local goal = destination.Position
             humanoid:MoveTo(goal)
 
-            local deadline = os.clock() + math.max(5, (goal - root.Position).Magnitude / 10 + 5)
+            local travelSpeed = math.max(8, humanoid.WalkSpeed)
+            local deadline = os.clock() + math.max(6, (goal - root.Position).Magnitude / travelSpeed + 6)
             local reached = false
             while farmMovementToken == token and (farmEnabled or teleportEnabled)
                 and humanoid.Parent and root.Parent and os.clock() < deadline do
@@ -683,7 +685,7 @@ function GameModule.Register(api)
                     reached = true
                     break
                 end
-                task.wait(0.1)
+                task.wait(0.08)
             end
 
             normalWalking = false
@@ -699,7 +701,7 @@ function GameModule.Register(api)
                 AgentRadius = 2,
                 AgentHeight = 5,
                 AgentCanJump = false,
-                WaypointSpacing = 5
+                WaypointSpacing = 4
             })
             local ok = pcall(function()
                 path:ComputeAsync(startPosition, endPosition)
@@ -710,69 +712,37 @@ function GameModule.Register(api)
             return path:GetWaypoints()
         end
 
-        local function getStage2GateRoute(rootPosition, targetPosition)
-            local structure = workspace:FindFirstChild("Structure")
-            local stage2 = structure and structure:FindFirstChild("Stage2")
-            local wallFolder = stage2 and stage2:FindFirstChild("Mur & Sol")
-            local wallChildren = wallFolder and wallFolder:GetChildren()
-            local overheadPart = wallChildren and wallChildren[10]
-            local stage1 = structure and structure:FindFirstChild("Stage1")
-            local exitGate = stage1 and stage1:FindFirstChild("TransparentWallSafeZone1", true)
-            if not overheadPart or not overheadPart:IsA("BasePart")
-                or not exitGate or not exitGate:IsA("BasePart") then
-                warn("[BZHUB] Stage 2 route unavailable: Mur & Sol child 10 or exit gate missing.")
-                return nil
+        -- Grounded pathfinding: no CFrame flight, noclip, or collision changes.
+        local function walkPathTo(root, destination, token)
+            if not root or not root.Parent then return false end
+            local waypoints = getPathWaypoints(root.Position, destination.Position)
+            if not waypoints then
+                return walkNormallyTo(root, destination, token)
             end
 
-            -- Travel above the Stage 2 wall geometry, then descend only after
-            -- the Safe Zone gate has been crossed.
-            local overheadPoint = overheadPart.Position + Vector3.new(0, 10, 0)
-            local gateAbove = exitGate.Position + Vector3.new(0, 10, 0)
-            local gateBelow = exitGate.Position + Vector3.new(0, 3, 0)
-            return {overheadPoint, gateAbove, gateBelow}, exitGate
+            for _, waypoint in ipairs(waypoints) do
+                if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then
+                    return false
+                end
+                if not walkNormallyTo(root, CFrame.new(waypoint.Position), token) then
+                    return false
+                end
+            end
+            if (root.Position - destination.Position).Magnitude > 3.5 then
+                return walkNormallyTo(root, destination, token)
+            end
+            return true
         end
 
-        local function moveStage2Noclip(root, route, targetPosition, token)
-            if not root or not root.Parent or type(route) ~= "table" then return false end
-            local character = root.Parent
-            local savedCollision = {}
-            local function applyNoclip()
-                for _, part in ipairs(character:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        if savedCollision[part] == nil then
-                            savedCollision[part] = part.CanCollide
-                        end
-                        part.CanCollide = false
-                    end
-                end
+        local function getStage2GateRoute()
+            local structure = workspace:FindFirstChild("Structure")
+            local stage1 = structure and structure:FindFirstChild("Stage1")
+            local exitGate = stage1 and stage1:FindFirstChild("TransparentWallSafeZone1", true)
+            if not exitGate or not exitGate:IsA("BasePart") then
+                warn("[BZHUB] Stage 2 ground route unavailable: Safe Zone gate missing.")
+                return nil
             end
-            applyNoclip()
-            local noclipConnection = RunService.Stepped:Connect(applyNoclip)
-            local reached = true
-
-            for _, waypoint in ipairs(route) do
-                if farmMovementToken ~= token or not (farmEnabled or teleportEnabled)
-                    or not root.Parent then
-                    reached = false
-                    break
-                end
-
-                local destination = CFrame.new(waypoint, targetPosition)
-                -- Fly smoothly above the Stage 2 obstacles at a fixed travel rate.
-                local distance = (root.Position - waypoint).Magnitude
-                if not moveRootTo(root, destination, math.max(0.25, distance / 55), token) then
-                    reached = false
-                    break
-                end
-            end
-
-            if noclipConnection then noclipConnection:Disconnect() end
-            for part, canCollide in pairs(savedCollision) do
-                if part and part.Parent then
-                    pcall(function() part.CanCollide = canCollide end)
-                end
-            end
-            return reached and farmMovementToken == token
+            return CFrame.new(exitGate.Position + Vector3.new(0, 3, 0)), exitGate
         end
 
         local function getSafeApproach(targetPosition)
@@ -849,7 +819,7 @@ function GameModule.Register(api)
                 and rootPosition.Z > minZ and rootPosition.Z < maxZ
             local exitSide = nearestSide(rootPosition)
             local targetSide = nearestSide(targetPosition)
-            local y = targetPosition.Y + 12
+            local y = rootPosition.Y
             local points = {}
 
             if rootInside then
@@ -955,10 +925,15 @@ function GameModule.Register(api)
                             task.wait(0.35)
                         else
                             local tsunamiCountdown = getTsunamiCountdown()
-                            if targetConfig.reward == 100 and tsunamiCountdown and tsunamiCountdown <= 4 then
+                            if targetConfig.reward >= 20 and tsunamiCountdown and tsunamiCountdown <= 4 then
                                 status.Text = "Tsunami approaching — waiting for a safe window..."
-                                task.wait(0.5)
-                            else
+                                repeat
+                                    task.wait(0.25)
+                                    tsunamiCountdown = getTsunamiCountdown()
+                                until farmMovementToken ~= token or not (farmEnabled or teleportEnabled)
+                                    or not tsunamiCountdown or tsunamiCountdown > 4
+                            end
+                            if farmMovementToken == token and (farmEnabled or teleportEnabled) then
                                 local beforeWins = wins.Value
                                 local targetPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 2.5, 0)
                                 local isStage3 = targetConfig.reward == 3
@@ -968,17 +943,17 @@ function GameModule.Register(api)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
                                 local isStage2 = targetConfig.reward == 3
-                                local stage2Route, stage2ExitGate
+                                local stage2GateCFrame, stage2ExitGate
                                 if isStage2 then
-                                    stage2Route, stage2ExitGate = getStage2GateRoute(root.Position, targetPosition)
+                                    stage2GateCFrame, stage2ExitGate = getStage2GateRoute()
                                 end
                                 local stage3Route = isStage3 and getStage3SideRoute(
                                     stage2ExitGate and (stage2ExitGate.Position + Vector3.new(0, 3, 0)) or root.Position,
                                     targetPosition
                                 ) or nil
 
-                                if isStage2 and stage2Route then
-                                    status.Text = "Stage 2: noclip route above the wall, then descending at the Safe Zone..."
+                                if isStage2 and stage2GateCFrame then
+                                    status.Text = "Stage 2: pathfinding along the ground to the Safe Zone..."
                                 elseif isStage3 then
                                     status.Text = "Stage 3: routing around the outer edge..."
                                 elseif nearbyBoss then
@@ -989,77 +964,37 @@ function GameModule.Register(api)
                                 end
 
                                 local reached = false
-                                if teleportEnabled then
-                                    if isStage2 and stage2Route then
-                                        reached = moveStage2Noclip(root, stage2Route, targetPosition, token)
-                                        if reached and farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                            print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
-                                            if stage3Route then
-                                                for _, waypoint in ipairs(stage3Route) do
-                                                    if not walkNormallyTo(root, CFrame.new(waypoint, targetPosition), token) then
-                                                        reached = false
-                                                        break
-                                                    end
+                                if isStage2 and stage2GateCFrame then
+                                    reached = walkPathTo(root, stage2GateCFrame, token)
+                                    if reached and farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                        print("[BZHUB] Safe Zone reached: " .. stage2ExitGate:GetFullName())
+                                        if stage3Route then
+                                            for _, waypoint in ipairs(stage3Route) do
+                                                if not walkNormallyTo(root, CFrame.new(waypoint), token) then
+                                                    reached = false
+                                                    break
                                                 end
                                             end
-                                            if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                                reached = walkNormallyTo(root, landingCFrame, token)
-                                            end
                                         end
-                                    elseif isStage3 and stage3Route then
-                                        for _, waypoint in ipairs(stage3Route) do
-                                            if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
-                                            root.CFrame = CFrame.new(waypoint, targetPosition)
-                                            task.wait(0.08)
-                                        end
-                                        if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                            root.CFrame = landingCFrame
-                                            reached = true
-                                        end
-                                    else
-                                        root.CFrame = stagingCFrame
-                                        task.wait(0.12)
-                                        if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                            root.CFrame = landingCFrame
-                                            reached = true
+                                        if reached and farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                            reached = walkPathTo(root, landingCFrame, token)
                                         end
                                     end
+                                elseif isStage3 and stage3Route then
+                                    reached = true
+                                    for _, waypoint in ipairs(stage3Route) do
+                                        if not walkNormallyTo(root, CFrame.new(waypoint), token) then
+                                            reached = false
+                                            break
+                                        end
+                                    end
+                                    if reached then
+                                        reached = walkPathTo(root, landingCFrame, token)
+                                    end
                                 else
-                                    if isStage2 and stage2Route then
-                                        reached = moveStage2Noclip(root, stage2Route, targetPosition, token)
-                                        if reached then
-                                            print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
-                                            if stage3Route then
-                                                for _, waypoint in ipairs(stage3Route) do
-                                                    if not walkNormallyTo(root, CFrame.new(waypoint, targetPosition), token) then
-                                                        reached = false
-                                                        break
-                                                    end
-                                                end
-                                            end
-                                        end
-                                        if reached then
-                                            reached = walkNormallyTo(root, landingCFrame, token)
-                                        end
-                                    elseif isStage3 and stage3Route then
-                                        reached = true
-                                        for _, waypoint in ipairs(stage3Route) do
-                                            if not moveRootTo(root, CFrame.new(waypoint, targetPosition),
-                                                math.max(0.25, (root.Position - waypoint).Magnitude / (24 * speedMultiplier)), token) then
-                                                reached = false
-                                                break
-                                            end
-                                        end
-                                        if reached then
-                                            reached = moveRootTo(root, landingCFrame, 0.35, token)
-                                        end
-                                    else
-                                        local distance = (root.Position - stagingCFrame.Position).Magnitude
-                                        local travelTime = math.max(0.22, distance / (24 * speedMultiplier))
-                                        reached = moveRootTo(root, stagingCFrame, travelTime, token)
-                                        if reached then
-                                            reached = moveRootTo(root, landingCFrame, 0.25, token)
-                                        end
+                                    reached = walkPathTo(root, stagingCFrame, token)
+                                    if reached then
+                                        reached = walkPathTo(root, landingCFrame, token)
                                     end
                                 end
 
