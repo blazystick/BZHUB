@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 42
+-- BZHUB Automation module revision 43
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -682,45 +682,71 @@ function GameModule.Register(api)
         local function getStage2GateRoute(rootPosition, targetPosition)
             local structure = workspace:FindFirstChild("Structure")
             local stage2 = structure and structure:FindFirstChild("Stage2")
-            local entryGate = stage2 and stage2:FindFirstChild("TransparentWallStage2", true)
+            local wallFolder = stage2 and stage2:FindFirstChild("Mur & Sol")
+            local wallChildren = wallFolder and wallFolder:GetChildren()
+            local overheadPart = wallChildren and wallChildren[10]
             local stage1 = structure and structure:FindFirstChild("Stage1")
             local exitGate = stage1 and stage1:FindFirstChild("TransparentWallSafeZone1", true)
-            if not entryGate or not exitGate or not entryGate:IsA("BasePart") or not exitGate:IsA("BasePart") then
+            if not overheadPart or not overheadPart:IsA("BasePart")
+                or not exitGate or not exitGate:IsA("BasePart") then
+                warn("[BZHUB] Stage 2 route unavailable: Mur & Sol child 10 or exit gate missing.")
                 return nil
             end
 
-            -- Determine which side of the entrance gate the character is on,
-            -- approach that side, then explicitly cross and continue 4 studs.
-            local localRoot = entryGate.CFrame:PointToObjectSpace(rootPosition)
-            local side = localRoot.Z >= 0 and 1 or -1
-            local approach = entryGate.Position + entryGate.CFrame.LookVector * (side * -5)
-            local crossPoint = entryGate.Position + entryGate.CFrame.LookVector * (side * 4)
-            local exitPoint = exitGate.Position + Vector3.new(0, 3, 0)
+            -- Travel above the Stage 2 wall geometry, then descend only after
+            -- the Safe Zone gate has been crossed.
+            local overheadPoint = overheadPart.Position + Vector3.new(0, 10, 0)
+            local gateAbove = exitGate.Position + Vector3.new(0, 10, 0)
+            local gateBelow = exitGate.Position + Vector3.new(0, 3, 0)
+            return {overheadPoint, gateAbove, gateBelow}, exitGate
+        end
 
-            local result = {}
-            local approachPath = getPathWaypoints(rootPosition, approach)
-            if approachPath then
-                for _, waypoint in ipairs(approachPath) do
-                    table.insert(result, waypoint.Position)
-                end
-            else
-                table.insert(result, approach)
-            end
-
-            -- This segment intentionally crosses the transparent entrance gate.
-            table.insert(result, crossPoint)
-
-            local exitPath = getPathWaypoints(crossPoint, exitPoint)
-            if exitPath then
-                for _, waypoint in ipairs(exitPath) do
-                    if (#result == 0 or (result[#result] - waypoint.Position).Magnitude > 1.5) then
-                        table.insert(result, waypoint.Position)
+        local function moveStage2Noclip(root, route, targetPosition, token)
+            if not root or not root.Parent or type(route) ~= "table" then return false end
+            local character = root.Parent
+            local savedCollision = {}
+            local function applyNoclip()
+                for _, part in ipairs(character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if savedCollision[part] == nil then
+                            savedCollision[part] = part.CanCollide
+                        end
+                        part.CanCollide = false
                     end
                 end
-            else
-                table.insert(result, exitPoint)
             end
-            return result, exitGate
+            applyNoclip()
+            local noclipConnection = RunService.Stepped:Connect(applyNoclip)
+            local reached = true
+
+            for _, waypoint in ipairs(route) do
+                if farmMovementToken ~= token or not (farmEnabled or teleportEnabled)
+                    or not root.Parent then
+                    reached = false
+                    break
+                end
+
+                local destination = CFrame.new(waypoint, targetPosition)
+                if teleportEnabled then
+                    root.CFrame = destination
+                    task.wait(0.12)
+                else
+                    local distance = (root.Position - waypoint).Magnitude
+                    if not moveRootTo(root, destination,
+                        math.max(0.3, distance / (24 * speedMultiplier)), token) then
+                        reached = false
+                        break
+                    end
+                end
+            end
+
+            if noclipConnection then noclipConnection:Disconnect() end
+            for part, canCollide in pairs(savedCollision) do
+                if part and part.Parent then
+                    pcall(function() part.CanCollide = canCollide end)
+                end
+            end
+            return reached and farmMovementToken == token
         end
 
         local function getSafeApproach(targetPosition)
@@ -915,7 +941,7 @@ function GameModule.Register(api)
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
-                                local isStage2 = targetConfig.reward == 3
+                                local isStage2 = targetConfig.reward == 1 or targetConfig.reward == 3
                                 local stage2Route, stage2ExitGate
                                 if isStage2 then
                                     stage2Route, stage2ExitGate = getStage2GateRoute(root.Position, targetPosition)
@@ -926,7 +952,7 @@ function GameModule.Register(api)
                                 ) or nil
 
                                 if isStage2 and stage2Route then
-                                    status.Text = "Stage 2: crossing entrance and pathfinding to Safe Zone..."
+                                    status.Text = "Stage 2: noclip route above the wall, then descending at the Safe Zone..."
                                 elseif isStage3 then
                                     status.Text = "Stage 3: routing around the outer edge..."
                                 elseif nearbyBoss then
@@ -939,12 +965,8 @@ function GameModule.Register(api)
                                 local reached = false
                                 if teleportEnabled then
                                     if isStage2 and stage2Route then
-                                        for _, waypoint in ipairs(stage2Route) do
-                                            if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
-                                            root.CFrame = CFrame.new(waypoint, targetPosition)
-                                            task.wait(0.08)
-                                        end
-                                        if farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                        reached = moveStage2Noclip(root, stage2Route, targetPosition, token)
+                                        if reached and farmMovementToken == token and (farmEnabled or teleportEnabled) then
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
                                             if stage3Route then
                                                 for _, waypoint in ipairs(stage3Route) do
@@ -978,14 +1000,7 @@ function GameModule.Register(api)
                                     end
                                 else
                                     if isStage2 and stage2Route then
-                                        reached = true
-                                        for _, waypoint in ipairs(stage2Route) do
-                                            if not moveRootTo(root, CFrame.new(waypoint, targetPosition),
-                                                math.max(0.25, (root.Position - waypoint).Magnitude / (24 * speedMultiplier)), token) then
-                                                reached = false
-                                                break
-                                            end
-                                        end
+                                        reached = moveStage2Noclip(root, stage2Route, targetPosition, token)
                                         if reached then
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
                                             if stage3Route then
@@ -1038,8 +1053,30 @@ function GameModule.Register(api)
                                     end
 
                                     if wins.Parent and wins.Value > beforeWins then
-                                        status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins detected. Continuing..."
-                                        task.wait(1.1)
+                                        status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins detected. Resetting character..."
+                                        local oldCharacter = player.Character
+                                        local oldHumanoid = oldCharacter and oldCharacter:FindFirstChildOfClass("Humanoid")
+                                        if oldHumanoid and oldHumanoid.Health > 0 then
+                                            pcall(function() oldHumanoid.Health = 0 end)
+                                        end
+                                        local respawnedCharacter = nil
+                                        local respawnDeadline = os.clock() + 12
+                                        while farmMovementToken == token and (farmEnabled or teleportEnabled)
+                                            and os.clock() < respawnDeadline do
+                                            if player.Character and player.Character ~= oldCharacter
+                                                and player.Character:FindFirstChild("HumanoidRootPart") then
+                                                respawnedCharacter = player.Character
+                                                break
+                                            end
+                                            task.wait(0.1)
+                                        end
+                                        if respawnedCharacter then
+                                            status.Text = "Respawned — waiting 3 seconds before next run..."
+                                            task.wait(3)
+                                        else
+                                            status.Text = "Respawn not detected — retrying after a short wait..."
+                                            task.wait(1)
+                                        end
                                     elseif farmMovementToken == token and (farmEnabled or teleportEnabled) then
                                         status.Text = "Win not detected — retrying target..."
                                         task.wait(0.6)
