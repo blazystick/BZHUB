@@ -355,14 +355,6 @@ function GameModule.Register(api)
                 end
             end)
         end
-        local farmEnabled = false
-        local teleportEnabled = false
-        local speedMultiplier = 5
-        local selectedWorld = nil
-        local draggingSlider = false
-        local mouse = player:GetMouse()
-        local previousMouseIcon = mouse.Icon
-        local sliderHovering = false
 
         local function setSpeed(value)
             speedMultiplier = math.clamp(value, 5, 30)
