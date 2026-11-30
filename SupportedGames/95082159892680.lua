@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 37
+-- BZHUB Automation module revision 38
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -204,7 +204,7 @@ function GameModule.Register(api)
         }, sliderTrack)
         corner(sliderKnob, 10)
 
-        local speedValue = makeLabel(speedRow, "SpeedValue", "1.0x",
+        local speedValue = makeLabel(speedRow, "SpeedValue", "5x",
             UDim2.new(1, -66, 0, 22), UDim2.fromOffset(54, 20), 11, accent, true)
         speedValue.TextXAlignment = Enum.TextXAlignment.Right
 
@@ -255,7 +255,7 @@ function GameModule.Register(api)
 
         local farmEnabled = false
         local teleportEnabled = false
-        local speedMultiplier = 100
+        local speedMultiplier = 5
         local selectedWorld = nil
         local draggingSlider = false
         local speedConnection = nil
@@ -265,8 +265,8 @@ function GameModule.Register(api)
         local originalSpeeds = {}
 
         local function setSpeed(value)
-            speedMultiplier = math.clamp(value, 40, 120)
-            local alpha = (speedMultiplier - 40) / 80
+            speedMultiplier = math.clamp(value, 5, 30)
+            local alpha = (speedMultiplier - 5) / 25
             local info = TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             TweenService:Create(sliderFill, info, {
                 Size = UDim2.new(alpha, 0, 1, 0)
@@ -1108,7 +1108,7 @@ function GameModule.Register(api)
                 (input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X,
                 0, 1
             )
-            setSpeed(40 + alpha * 80)
+            setSpeed(5 + alpha * 25)
         end
 
         sliderTrack.InputBegan:Connect(function(input)
@@ -1151,7 +1151,7 @@ function GameModule.Register(api)
             end
         end)
 
-        setSpeed(100)
+        setSpeed(5)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
         modeRow.Visible = true
