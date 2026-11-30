@@ -463,6 +463,117 @@ function GameModule.Register(api)
             end)
         end
 
+        -- Actual win targets confirmed from the game's Explorer hierarchy.
+        local WIN_TARGET_PATHS = {
+            {"Structure", "Stage2", "WinBlock1"}, -- +1 Win
+            {"Structure", "Stage3", "WinBlock2"}  -- +3 Wins
+        }
+
+        local farmMovementToken = 0
+        local farmMovementTween
+
+        local function getWinTarget(path)
+            local current = workspace
+            for _, name in ipairs(path) do
+                current = current and current:FindFirstChild(name)
+            end
+            if current and current:IsA("BasePart") then
+                return current
+            end
+            return nil
+        end
+
+        local function stopFarmMovement()
+            farmMovementToken += 1
+            if farmMovementTween then
+                pcall(function() farmMovementTween:Cancel() end)
+                farmMovementTween = nil
+            end
+        end
+
+        local function moveRootTo(root, destination, duration, token)
+            if farmMovementToken ~= token or not root or not root.Parent then
+                return false
+            end
+            local distance = (root.Position - destination.Position).Magnitude
+            local tweenInfo = TweenInfo.new(
+                math.max(0.08, duration or (distance / (22 * speedMultiplier))),
+                Enum.EasingStyle.Linear,
+                Enum.EasingDirection.Out
+            )
+            farmMovementTween = TweenService:Create(root, tweenInfo, {CFrame = destination})
+            farmMovementTween:Play()
+            local state = farmMovementTween.Completed:Wait()
+            farmMovementTween = nil
+            return farmMovementToken == token and state == Enum.PlaybackState.Completed
+        end
+
+        local function touchWinBlock(root, target)
+            if not root or not target or not target.Parent then return end
+            -- Use the executor touch primitive when available; the physical
+            -- approach below remains the fallback for standard environments.
+            if type(firetouchinterest) == "function" then
+                pcall(function()
+                    firetouchinterest(root, target, 0)
+                    task.wait(0.08)
+                    firetouchinterest(root, target, 1)
+                end)
+            end
+        end
+
+        local function startFarmMovement()
+            stopFarmMovement()
+            local token = farmMovementToken
+            task.spawn(function()
+                while farmEnabled and farmMovementToken == token do
+                    local character = player.Character
+                    local root = character and character:FindFirstChild("HumanoidRootPart")
+                    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+                    if not root or not humanoid or humanoid.Health <= 0 then
+                        task.wait(0.25)
+                    else
+                        for _, path in ipairs(WIN_TARGET_PATHS) do
+                            if not farmEnabled or farmMovementToken ~= token then break end
+
+                            local target = getWinTarget(path)
+                            if target then
+                                local topPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 3, 0)
+                                local landingCFrame = CFrame.new(topPosition, topPosition + root.CFrame.LookVector)
+
+                                if teleportEnabled then
+                                    -- Auto Teleport: jump directly above the win block,
+                                    -- then descend onto its touch area.
+                                    root.CFrame = landingCFrame + Vector3.new(0, 7, 0)
+                                    task.wait(0.08)
+                                    if farmMovementToken == token and farmEnabled then
+                                        root.CFrame = landingCFrame
+                                        touchWinBlock(root, target)
+                                    end
+                                else
+                                    -- Farm route: travel above obstacles, then approach
+                                    -- the win block from directly overhead.
+                                    local airborneCFrame = landingCFrame + Vector3.new(0, 12, 0)
+                                    local distance = (root.Position - airborneCFrame.Position).Magnitude
+                                    local travelTime = math.max(0.25, distance / (24 * speedMultiplier))
+                                    if moveRootTo(root, airborneCFrame, travelTime, token) then
+                                        if moveRootTo(root, landingCFrame, 0.22, token) then
+                                            touchWinBlock(root, target)
+                                        end
+                                    end
+                                end
+                                task.wait(0.45)
+                            else
+                                status.Text = "Waiting for win target to load..."
+                                task.wait(0.5)
+                            end
+                        end
+                        task.wait(0.35)
+                    end
+                end
+            end)
+        end
+
         local modeAnimationId = 0
         local speedRowScale = make("UIScale", {Scale = 1}, speedRow)
         local teleportRowScale = make("UIScale", {Scale = 1}, modeRow)
@@ -526,10 +637,10 @@ function GameModule.Register(api)
             if farmEnabled then
                 if teleportEnabled then
                     stopSpeedBoost()
-                    status.Text = "Auto Teleport mode selected."
+                    status.Text = "Auto Teleport mode active."
                 else
                     startSpeedBoost()
-                    status.Text = "Speed Boost mode selected."
+                    status.Text = "Airborne win route active."
                 end
             end
 
@@ -636,9 +747,11 @@ function GameModule.Register(api)
             animateOptions(not enabled)
 
             if enabled then
-                status.Text = teleportEnabled and "Auto Teleport mode selected." or "Speed Boost mode selected."
+                status.Text = teleportEnabled and "Auto Teleport mode active." or "Airborne win route active."
                 updateMode()
+                startFarmMovement()
             else
+                stopFarmMovement()
                 stopSpeedBoost()
                 setPickerVisible(false)
                 status.Text = "Farm is disabled."
@@ -705,6 +818,7 @@ function GameModule.Register(api)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
+                stopFarmMovement()
                 stopSpeedBoost()
                 mouse.Icon = previousMouseIcon
                 if pickerFollowConnection then pickerFollowConnection:Disconnect() end
