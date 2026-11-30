@@ -697,7 +697,9 @@ function GameModule.Register(api)
                         end
                     end
                 end
-                automationRunning = false
+                if farmMovementToken == token then
+                    automationRunning = false
+                end
             end)
         end
 
