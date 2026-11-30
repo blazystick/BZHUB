@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 48
+-- BZHUB GUI-only module revision 49
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -54,15 +54,9 @@ function GameModule.Register(api)
         local oldPicker = playerGui:FindFirstChild("BZHUB_WorldPicker")
         if oldPicker then oldPicker:Destroy() end
 
-        local header = makeLabel(page, "AutomationTitle", "AUTO FARM WINS",
-            UDim2.fromOffset(18, 14), UDim2.new(1, -36, 0, 30), 18, textColor, true)
-        local subtitle = makeLabel(page, "AutomationDescription",
-            "Configure your farming preferences and movement options.",
-            UDim2.fromOffset(18, 45), UDim2.new(1, -36, 0, 22), 12, mutedColor, false)
-
         local card = make("Frame", {
             Name = "AutoFarmCard",
-            Position = UDim2.fromOffset(18, 82),
+            Position = UDim2.fromOffset(18, 18),
             Size = UDim2.new(1, -36, 0, 280),
             BackgroundColor3 = panelColor,
             BorderSizePixel = 0,
@@ -172,55 +166,81 @@ function GameModule.Register(api)
             UDim2.new(1, -66, 0, 22), UDim2.fromOffset(54, 20), 11, accent, true)
         speedValue.TextXAlignment = Enum.TextXAlignment.Right
 
-        local modeRow = make("Frame", {
-            Name = "MovementModeRow",
-            Position = UDim2.fromOffset(0, 96),
-            Size = UDim2.new(1, 0, 0, 88),
-            Visible = true,
-            BackgroundColor3 = Color3.fromRGB(29, 37, 52),
+        local status = makeLabel(options, "FarmStatus", "Farm is OFF.",
+            UDim2.fromOffset(3, 104), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
+
+        -- Independent, fixed status window (intentionally has no drag handlers).
+        local oldInfoGui = playerGui:FindFirstChild("BZHUB_InfoWindow")
+        if oldInfoGui then oldInfoGui:Destroy() end
+        local infoGui = make("ScreenGui", {
+            Name = "BZHUB_InfoWindow",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 10030,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        }, playerGui)
+        local infoPanel = make("Frame", {
+            Name = "InfoPanel",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -18, 0, 18),
+            Size = UDim2.fromOffset(270, 92),
+            BackgroundColor3 = panelColor,
             BorderSizePixel = 0
-        }, options)
-        corner(modeRow, 9)
+        }, infoGui)
+        corner(infoPanel, 10)
+        outline(infoPanel, 0.18)
+        makeLabel(infoPanel, "InfoTitle", "BZHUB  /  LIVE STATUS",
+            UDim2.fromOffset(12, 8), UDim2.new(1, -24, 0, 18), 10, accent, true)
+        local infoMessage = makeLabel(infoPanel, "InfoMessage", "Waiting for a farm action.",
+            UDim2.fromOffset(12, 31), UDim2.new(1, -24, 0, 50), 11, textColor, false)
+        infoMessage.TextYAlignment = Enum.TextYAlignment.Top
 
-        makeLabel(modeRow, "AutoTeleportTitle", "AUTO ROUTE",
-            UDim2.fromOffset(12, 0), UDim2.new(1, -75, 1, 0), 12, textColor, true)
+        local function setInfo(message, warning)
+            infoMessage.Text = message
+            infoMessage.TextColor3 = warning and Color3.fromRGB(255, 130, 130) or textColor
+            infoPanel.BackgroundColor3 = warning and Color3.fromRGB(47, 20, 25) or panelColor
+        end
 
-        local autoTeleportTrack = make("Frame", {
-            Name = "AutoTeleportSwitch",
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -12, 0.5, 0),
-            Size = UDim2.fromOffset(48, 25),
-            BackgroundColor3 = Color3.fromRGB(72, 83, 105),
-            BorderSizePixel = 0
-        }, modeRow)
-        corner(autoTeleportTrack, 13)
+        status:GetPropertyChangedSignal("Text"):Connect(function()
+            setInfo(status.Text, false)
+        end)
 
-        local autoTeleportKnob = make("Frame", {
-            Name = "SwitchKnob",
-            Position = UDim2.fromOffset(3, 3),
-            Size = UDim2.fromOffset(19, 19),
-            BackgroundColor3 = Color3.fromRGB(240, 244, 250),
-            BorderSizePixel = 0
-        }, autoTeleportTrack)
-        corner(autoTeleportKnob, 12)
-
-        local autoTeleportButton = make("TextButton", {
-            Name = "AutoTeleportToggle",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Text = "",
-            AutoButtonColor = false,
-            ZIndex = 5
-        }, autoTeleportTrack)
-
-        local status = makeLabel(options, "FarmStatus", "Farm is disabled.",
-            UDim2.fromOffset(3, 190), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
+        local warningSequence = 0
+        local originalCardPosition = card.Position
+        local originalCardColor = card.BackgroundColor3
+        local originalToggleColor = mainToggle.BackgroundColor3
+        local function showWorldWarning()
+            warningSequence += 1
+            local sequence = warningSequence
+            setInfo("Select a world before enabling Auto Farm Wins.", true)
+            task.spawn(function()
+                local red = Color3.fromRGB(145, 35, 45)
+                TweenService:Create(card, TweenInfo.new(0.12), {BackgroundColor3 = red}):Play()
+                TweenService:Create(mainToggle, TweenInfo.new(0.12), {BackgroundColor3 = red}):Play()
+                local offsets = {-7, 7, -5, 5, -2, 2, 0}
+                for _, offset in ipairs(offsets) do
+                    if sequence ~= warningSequence then return end
+                    local shake = TweenService:Create(card,
+                        TweenInfo.new(0.045, Enum.EasingStyle.Linear),
+                        {Position = originalCardPosition + UDim2.fromOffset(offset, 0)})
+                    shake:Play()
+                    shake.Completed:Wait()
+                end
+                if sequence ~= warningSequence then return end
+                TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quint),
+                    {BackgroundColor3 = originalCardColor, Position = originalCardPosition}):Play()
+                TweenService:Create(mainToggle, TweenInfo.new(0.22, Enum.EasingStyle.Quint),
+                    {BackgroundColor3 = originalToggleColor}):Play()
+                task.wait(0.24)
+                if sequence == warningSequence then
+                    setInfo("Farm is OFF. Choose a world, then enable Auto Farm Wins.", false)
+                end
+            end)
+        end
 
 
         -- Auto Farm Wins route
         local farmEnabled = false
-        local teleportEnabled = false
         local speedMultiplier = 5
         local selectedWorld = nil
         local draggingSlider = false
@@ -530,6 +550,7 @@ function GameModule.Register(api)
                     item.MouseButton1Click:Connect(function()
                         selectedWorld = "[ " .. worldName .. " ] Win: " .. win
                         worldButton.Text = selectedWorld
+                        setInfo("Selected " .. selectedWorld .. ". Auto Farm Wins is ready.", false)
                         for _, entry in ipairs(worldList:GetChildren()) do
                             if entry:IsA("TextButton") then
                                 entry.BackgroundColor3 = entry == item and Color3.fromRGB(34, 66, 91) or cardColor
@@ -598,82 +619,6 @@ function GameModule.Register(api)
         end)
         closePicker.MouseButton1Click:Connect(function() setPickerVisible(false) end)
 
-        local modeAnimationId = 0
-        local speedRowScale = make("UIScale", {Scale = 1}, speedRow)
-        local teleportRowScale = make("UIScale", {Scale = 1}, modeRow)
-
-        -- The two rows exchange fixed slots. The teleport row starts below
-        -- Speed Boost and slides into its exact position when enabled.
-        speedRow.Position = UDim2.fromOffset(0, 0)
-        modeRow.Position = UDim2.fromOffset(0, 96)
-        modeRow.Size = UDim2.new(1, 0, 0, 88)
-        speedRow.Visible = true
-        modeRow.Visible = true
-
-        local function updateMode()
-            modeAnimationId += 1
-            local animationId = modeAnimationId
-            local duration = 0.32
-            local info = TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-            if teleportEnabled then
-                -- Remove Speed Boost from the top slot, then move Teleport up.
-                speedRow.Visible = false
-                speedRow.Position = UDim2.fromOffset(0, 0)
-                speedRowScale.Scale = 1
-
-                modeRow.Visible = true
-                modeRow.Position = UDim2.fromOffset(0, 96)
-                modeRow.Size = UDim2.new(1, 0, 0, 88)
-                teleportRowScale.Scale = 1
-                TweenService:Create(modeRow, info, {
-                    Position = UDim2.fromOffset(0, 0),
-                    Size = speedRow.Size
-                }):Play()
-                TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
-            else
-                -- Teleport slides back down while Speed Boost returns above it.
-                speedRow.Visible = true
-                speedRow.Position = UDim2.fromOffset(0, -12)
-                speedRowScale.Scale = 0.9
-                TweenService:Create(speedRow, info, {
-                    Position = UDim2.fromOffset(0, 0)
-                }):Play()
-                TweenService:Create(speedRowScale, info, {Scale = 1}):Play()
-
-                TweenService:Create(modeRow, info, {
-                    Position = UDim2.fromOffset(0, 96),
-                    Size = UDim2.new(1, 0, 0, 88)
-                }):Play()
-                TweenService:Create(teleportRowScale, info, {Scale = 1}):Play()
-            end
-
-            status.Position = UDim2.fromOffset(3, 190)
-            TweenService:Create(autoTeleportTrack,
-                TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                    BackgroundColor3 = teleportEnabled and Color3.fromRGB(35, 170, 125) or Color3.fromRGB(72, 83, 105)
-                }):Play()
-            TweenService:Create(autoTeleportKnob,
-                TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                    Position = teleportEnabled and UDim2.fromOffset(26, 3) or UDim2.fromOffset(3, 3)
-                }):Play()
-
-            task.delay(duration, function()
-                if modeAnimationId ~= animationId then return end
-                speedRow.Position = UDim2.fromOffset(0, 0)
-                speedRowScale.Scale = 1
-                modeRow.Position = UDim2.fromOffset(0, teleportEnabled and 0 or 96)
-                modeRow.Size = teleportEnabled and speedRow.Size or UDim2.new(1, 0, 0, 88)
-                teleportRowScale.Scale = 1
-            end)
-        end
-
-        autoTeleportButton.MouseButton1Click:Connect(function()
-            if not options.Visible then return end
-            teleportEnabled = not teleportEnabled
-            updateMode()
-        end)
-
         local optionTweens = {}
         local optionTransparency = {}
 
@@ -720,7 +665,7 @@ function GameModule.Register(api)
             end
 
             local cardTween = TweenService:Create(card, info, {
-                Size = UDim2.new(1, -36, 0, show and 280 or 70)
+                Size = UDim2.new(1, -36, 0, show and 180 or 70)
             })
             table.insert(optionTweens, cardTween)
             cardTween:Play()
@@ -761,6 +706,16 @@ function GameModule.Register(api)
             animateOptions(not enabled)
 
             if enabled then
+                if not selectedWorld then
+                    farmEnabled = false
+                    mainState.Text = "OFF"
+                    mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
+                    mainToggle.BackgroundColor3 = cardColor
+                    animateOptions(true)
+                    status.Text = "Farm is OFF. Select a world first."
+                    showWorldWarning()
+                    return
+                end
                 status.Text = "Starting +1 Win route..."
                 startFarm()
             else
@@ -768,7 +723,7 @@ function GameModule.Register(api)
                 status.Text = "Farm is disabled."
             end
 
-            if not enabled and not teleportEnabled then
+            if not enabled then
                 setPickerVisible(false)
             end
         end
@@ -828,8 +783,7 @@ function GameModule.Register(api)
         setSpeed(5)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
-        modeRow.Visible = true
-        card.Size = UDim2.new(1, -36, 0, 280)
+        card.Size = UDim2.new(1, -36, 0, 180)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
