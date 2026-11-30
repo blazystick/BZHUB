@@ -463,14 +463,20 @@ function GameModule.Register(api)
             end)
         end
 
-        -- Actual win targets confirmed from the game's Explorer hierarchy.
-        local WIN_TARGET_PATHS = {
-            {"Structure", "Stage2", "WinBlock1"}, -- +1 Win
-            {"Structure", "Stage3", "WinBlock2"}  -- +3 Wins
+        -- Win targets confirmed from the game's Explorer hierarchy.
+        -- Only the six verified World 1 gates are enabled; unknown gates are not guessed.
+        local WIN_TARGETS = {
+            ["1"] = {path = {"Structure", "Stage2", "WinBlock1"}, reward = 1},
+            ["3"] = {path = {"Structure", "Stage3", "WinBlock2"}, reward = 3},
+            ["10"] = {path = {"Structure", "Stage4", "WinBlock3"}, reward = 10},
+            ["20"] = {path = {"Structure", "Stage5", "WinBlock4"}, reward = 20},
+            ["50"] = {path = {"Structure", "Stage6", "WinBlock5"}, reward = 50},
+            ["100"] = {path = {"Structure", "Stage7", "WinBlock6"}, reward = 100},
         }
 
         local farmMovementToken = 0
         local farmMovementTween
+        local automationRunning = false
 
         local function getWinTarget(path)
             local current = workspace
@@ -483,8 +489,78 @@ function GameModule.Register(api)
             return nil
         end
 
+        local function getSelectedTarget()
+            local winText = selectedWorld and string.match(selectedWorld, "Win:%s*([%w%.]+)")
+            local config = winText and WIN_TARGETS[winText]
+            if not config then return nil end
+            return getWinTarget(config.path), config
+        end
+
+        local function getWinsValue()
+            local leaderstats = player:FindFirstChild("leaderstats")
+            local wins = leaderstats and leaderstats:FindFirstChild("Wins")
+            if wins and (wins:IsA("IntValue") or wins:IsA("NumberValue")) then
+                return wins
+            end
+            return nil
+        end
+
+        local function getObjectPosition(object)
+            if not object then return nil end
+            if object:IsA("BasePart") then return object.Position end
+            if object:IsA("Model") then
+                local ok, pivot = pcall(function() return object:GetPivot() end)
+                if ok then return pivot.Position end
+                if object.PrimaryPart then return object.PrimaryPart.Position end
+            end
+            local part = object:FindFirstChildWhichIsA("BasePart", true)
+            return part and part.Position or nil
+        end
+
+        local function getNearbyBossPositions()
+            local positions = {}
+            local npcFolder = workspace:FindFirstChild("NPC & Piege")
+            if not npcFolder then return positions end
+
+            local ballerinaZone = npcFolder:FindFirstChild("Zone1")
+            local ballerina = ballerinaZone and ballerinaZone:FindFirstChild("BallerinaChocolita")
+            local ballerinaPosition = getObjectPosition(ballerina)
+            if ballerinaPosition then
+                table.insert(positions, {name = "Ballerina", position = ballerinaPosition})
+            end
+
+            local tsunamiFolder = npcFolder:FindFirstChild("Tsunami1")
+            local tsunami = tsunamiFolder and tsunamiFolder:FindFirstChild("Tsunami")
+            local tsunamiPosition = getObjectPosition(tsunami)
+            if tsunamiPosition then
+                table.insert(positions, {name = "Tsunami", position = tsunamiPosition})
+            end
+            return positions
+        end
+
+        local function getTsunamiCountdown()
+            local npcFolder = workspace:FindFirstChild("NPC & Piege")
+            local tsunamiFolder = npcFolder and npcFolder:FindFirstChild("Tsunami1")
+            local timerPart = tsunamiFolder and tsunamiFolder:FindFirstChild("TimerPart")
+            if not timerPart then return nil end
+
+            for _, object in ipairs(timerPart:GetDescendants()) do
+                if object:IsA("TextLabel") or object:IsA("TextButton") then
+                    local value = string.match(object.Text, "(%d+:%d%d)")
+                    if value then
+                        local minutes, seconds = string.match(value, "^(%d+):(%d%d)$")
+                        return tonumber(minutes) * 60 + tonumber(seconds)
+                    end
+                    local numeric = tonumber(string.match(object.Text, "%d+"))
+                    if numeric then return numeric end
+                end
+            end
+            return nil
+        end
+
         local function stopFarmMovement()
             farmMovementToken += 1
+            automationRunning = false
             if farmMovementTween then
                 pcall(function() farmMovementTween:Cancel() end)
                 farmMovementTween = nil
@@ -497,81 +573,146 @@ function GameModule.Register(api)
             end
             local distance = (root.Position - destination.Position).Magnitude
             local tweenInfo = TweenInfo.new(
-                math.max(0.08, duration or (distance / (22 * speedMultiplier))),
+                math.max(0.18, duration or (distance / (24 * speedMultiplier))),
                 Enum.EasingStyle.Linear,
                 Enum.EasingDirection.Out
             )
-            farmMovementTween = TweenService:Create(root, tweenInfo, {CFrame = destination})
-            farmMovementTween:Play()
-            local state = farmMovementTween.Completed:Wait()
-            farmMovementTween = nil
+            local movement = TweenService:Create(root, tweenInfo, {CFrame = destination})
+            farmMovementTween = movement
+            movement:Play()
+            local state = movement.Completed:Wait()
+            if farmMovementTween == movement then farmMovementTween = nil end
             return farmMovementToken == token and state == Enum.PlaybackState.Completed
         end
 
         local function touchWinBlock(root, target)
             if not root or not target or not target.Parent then return end
-            -- Use the executor touch primitive when available; the physical
-            -- approach below remains the fallback for standard environments.
             if type(firetouchinterest) == "function" then
                 pcall(function()
                     firetouchinterest(root, target, 0)
-                    task.wait(0.08)
+                    task.wait(0.12)
                     firetouchinterest(root, target, 1)
                 end)
             end
         end
 
+        local function getSafeApproach(targetPosition)
+            local bosses = getNearbyBossPositions()
+            local closestBoss, closestDistance
+            for _, boss in ipairs(bosses) do
+                local distance = (targetPosition - boss.position).Magnitude
+                if not closestDistance or distance < closestDistance then
+                    closestBoss, closestDistance = boss, distance
+                end
+            end
+
+            if closestBoss and closestDistance < 110 then
+                local away = targetPosition - closestBoss.position
+                if away.Magnitude < 0.01 then away = Vector3.new(1, 0, 0) end
+                return targetPosition + away.Unit * 28, closestBoss.name
+            end
+            return targetPosition, nil
+        end
+
         local function startFarmMovement()
+            if automationRunning then return end
             stopFarmMovement()
+            automationRunning = true
             local token = farmMovementToken
+
             task.spawn(function()
-                while farmEnabled and farmMovementToken == token do
-                    local character = player.Character
-                    local root = character and character:FindFirstChild("HumanoidRootPart")
-                    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-
-                    if not root or not humanoid or humanoid.Health <= 0 then
-                        task.wait(0.25)
+                while (farmEnabled or teleportEnabled) and farmMovementToken == token do
+                    local target, targetConfig = getSelectedTarget()
+                    if not selectedWorld then
+                        status.Text = "Select a win target first."
+                        task.wait(0.35)
+                    elseif not target then
+                        status.Text = targetConfig and "Waiting for selected win block..." or "This win target is not configured yet."
+                        task.wait(0.5)
                     else
-                        for _, path in ipairs(WIN_TARGET_PATHS) do
-                            if not farmEnabled or farmMovementToken ~= token then break end
+                        local character = player.Character
+                        local root = character and character:FindFirstChild("HumanoidRootPart")
+                        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                        local wins = getWinsValue()
 
-                            local target = getWinTarget(path)
-                            if target then
-                                local topPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 3, 0)
-                                local landingCFrame = CFrame.new(topPosition, topPosition + root.CFrame.LookVector)
+                        if not root or not humanoid or humanoid.Health <= 0 or not wins then
+                            status.Text = not wins and "Waiting for leaderstats.Wins..." or "Waiting for character..."
+                            task.wait(0.35)
+                        else
+                            local tsunamiCountdown = getTsunamiCountdown()
+                            if targetConfig.reward == 100 and tsunamiCountdown and tsunamiCountdown <= 4 then
+                                status.Text = "Tsunami approaching — waiting for a safe window..."
+                                task.wait(0.5)
+                            else
+                                local beforeWins = wins.Value
+                                local targetPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 2.5, 0)
+                                local safePosition, nearbyBoss = getSafeApproach(targetPosition)
+                                local stagingPosition = safePosition + Vector3.new(0, 13, 0)
+                                local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
+                                local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
+                                if nearbyBoss then
+                                    status.Text = "Avoiding " .. nearbyBoss .. "..."
+                                else
+                                    status.Text = (teleportEnabled and "Teleporting to " or "Moving to ")
+                                        .. "+" .. tostring(targetConfig.reward) .. " Win block..."
+                                end
+
+                                local reached = false
                                 if teleportEnabled then
-                                    -- Auto Teleport: jump directly above the win block,
-                                    -- then descend onto its touch area.
-                                    root.CFrame = landingCFrame + Vector3.new(0, 7, 0)
-                                    task.wait(0.08)
-                                    if farmMovementToken == token and farmEnabled then
+                                    root.CFrame = stagingCFrame
+                                    task.wait(0.12)
+                                    if farmMovementToken == token and (farmEnabled or teleportEnabled) then
                                         root.CFrame = landingCFrame
-                                        touchWinBlock(root, target)
+                                        reached = true
                                     end
                                 else
-                                    -- Farm route: travel above obstacles, then approach
-                                    -- the win block from directly overhead.
-                                    local airborneCFrame = landingCFrame + Vector3.new(0, 12, 0)
-                                    local distance = (root.Position - airborneCFrame.Position).Magnitude
-                                    local travelTime = math.max(0.25, distance / (24 * speedMultiplier))
-                                    if moveRootTo(root, airborneCFrame, travelTime, token) then
-                                        if moveRootTo(root, landingCFrame, 0.22, token) then
-                                            touchWinBlock(root, target)
-                                        end
+                                    local distance = (root.Position - stagingCFrame.Position).Magnitude
+                                    local travelTime = math.max(0.22, distance / (24 * speedMultiplier))
+                                    reached = moveRootTo(root, stagingCFrame, travelTime, token)
+                                    if reached then
+                                        reached = moveRootTo(root, landingCFrame, 0.25, token)
                                     end
                                 end
-                                task.wait(0.45)
-                            else
-                                status.Text = "Waiting for win target to load..."
-                                task.wait(0.5)
+
+                                if reached and farmMovementToken == token then
+                                    touchWinBlock(root, target)
+                                    local deadline = os.clock() + 3.5
+                                    while os.clock() < deadline and farmMovementToken == token do
+                                        if wins.Parent and wins.Value > beforeWins then break end
+                                        task.wait(0.1)
+                                    end
+
+                                    if wins.Parent and wins.Value > beforeWins then
+                                        status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins received. Retrying selected target..."
+                                        task.wait(0.35)
+                                    else
+                                        status.Text = "No Win received — retrying the same block..."
+                                        task.wait(0.65)
+                                    end
+                                else
+                                    task.wait(0.25)
+                                end
                             end
                         end
-                        task.wait(0.35)
                     end
                 end
+                automationRunning = false
             end)
+        end
+
+        local function syncAutomation()
+            if farmEnabled or teleportEnabled then
+                if farmEnabled and not teleportEnabled then
+                    startSpeedBoost()
+                else
+                    stopSpeedBoost()
+                end
+                startFarmMovement()
+            else
+                stopFarmMovement()
+                stopSpeedBoost()
+            end
         end
 
         local modeAnimationId = 0
@@ -634,15 +775,7 @@ function GameModule.Register(api)
                     Position = teleportEnabled and UDim2.fromOffset(26, 3) or UDim2.fromOffset(3, 3)
                 }):Play()
 
-            if farmEnabled then
-                if teleportEnabled then
-                    stopSpeedBoost()
-                    status.Text = "Auto Teleport mode active."
-                else
-                    startSpeedBoost()
-                    status.Text = "Airborne win route active."
-                end
-            end
+            syncAutomation()
 
             task.delay(duration, function()
                 if modeAnimationId ~= animationId then return end
@@ -748,14 +881,13 @@ function GameModule.Register(api)
 
             if enabled then
                 status.Text = teleportEnabled and "Auto Teleport mode active." or "Airborne win route active."
-                updateMode()
-                startFarmMovement()
             else
-                stopFarmMovement()
-                stopSpeedBoost()
-                setPickerVisible(false)
-                status.Text = "Farm is disabled."
+                status.Text = teleportEnabled and "Auto Teleport is running independently." or "Automation is disabled."
+                if not teleportEnabled then
+                    setPickerVisible(false)
+                end
             end
+            syncAutomation()
         end
 
         mainToggle.MouseButton1Click:Connect(function()
