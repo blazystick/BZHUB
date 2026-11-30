@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 33
+-- BZHUB Automation module revision 34
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -617,13 +617,110 @@ function GameModule.Register(api)
             if closestBoss and closestDistance < 140 then
                 local away = targetPosition - closestBoss.position
                 if away.Magnitude < 0.01 then away = Vector3.new(1, 0, 0) end
-                -- Give the flying KillBall a wider clearance radius.
                 local clearance = closestBoss.name == "KillBall" and 48 or 32
                 return targetPosition + away.Unit * clearance, closestBoss.name
             end
             return targetPosition, nil
         end
 
+        -- Build a route around the outside perimeter of workspace.Structure.Stage3.
+        -- This deliberately allows leaving the Stage 3 boundary to bypass KillBall.
+        local function getStage3SideRoute(rootPosition, targetPosition)
+            local structure = workspace:FindFirstChild("Structure")
+            local stage3 = structure and structure:FindFirstChild("Stage3")
+            if not stage3 then return nil end
+
+            local ok, boxCFrame, boxSize = pcall(function()
+                if stage3:IsA("BasePart") then
+                    return stage3.CFrame, stage3.Size
+                elseif stage3:IsA("Model") then
+                    return stage3:GetBoundingBox()
+                end
+            end)
+            if not ok or not boxCFrame or not boxSize then return nil end
+
+            local halfX, halfZ = boxSize.X / 2, boxSize.Z / 2
+            local minX, maxX = boxCFrame.Position.X - halfX, boxCFrame.Position.X + halfX
+            local minZ, maxZ = boxCFrame.Position.Z - halfZ, boxCFrame.Position.Z + halfZ
+            local margin = 22
+            local outerMinX, outerMaxX = minX - margin, maxX + margin
+            local outerMinZ, outerMaxZ = minZ - margin, maxZ + margin
+
+            local function clamp(value, low, high)
+                return math.max(low, math.min(high, value))
+            end
+
+            local function nearestSide(position)
+                local distances = {
+                    {side = "Left", distance = math.abs(position.X - minX)},
+                    {side = "Right", distance = math.abs(maxX - position.X)},
+                    {side = "Front", distance = math.abs(position.Z - minZ)},
+                    {side = "Back", distance = math.abs(maxZ - position.Z)}
+                }
+                table.sort(distances, function(a, b) return a.distance < b.distance end)
+                return distances[1].side
+            end
+
+            local function sidePoint(side, position, y)
+                if side == "Left" then
+                    return Vector3.new(outerMinX, y, clamp(position.Z, outerMinZ, outerMaxZ))
+                elseif side == "Right" then
+                    return Vector3.new(outerMaxX, y, clamp(position.Z, outerMinZ, outerMaxZ))
+                elseif side == "Front" then
+                    return Vector3.new(clamp(position.X, outerMinX, outerMaxX), y, outerMinZ)
+                end
+                return Vector3.new(clamp(position.X, outerMinX, outerMaxX), y, outerMaxZ)
+            end
+
+            local rootInside = rootPosition.X > minX and rootPosition.X < maxX
+                and rootPosition.Z > minZ and rootPosition.Z < maxZ
+            local exitSide = nearestSide(rootPosition)
+            local targetSide = nearestSide(targetPosition)
+            local y = targetPosition.Y + 12
+            local points = {}
+
+            if rootInside then
+                table.insert(points, sidePoint(exitSide, rootPosition, math.max(rootPosition.Y, y)))
+            end
+
+            local exitPosition = rootInside and points[#points] or rootPosition
+            local targetOutside = sidePoint(targetSide, targetPosition, y)
+
+            -- Walk the expanded rectangle perimeter through its corners.
+            local corners = {
+                {name = "FL", p = Vector3.new(outerMinX, y, outerMinZ), sides = {Left = true, Front = true}},
+                {name = "FR", p = Vector3.new(outerMaxX, y, outerMinZ), sides = {Right = true, Front = true}},
+                {name = "BR", p = Vector3.new(outerMaxX, y, outerMaxZ), sides = {Right = true, Back = true}},
+                {name = "BL", p = Vector3.new(outerMinX, y, outerMaxZ), sides = {Left = true, Back = true}}
+            }
+            local startSide = rootInside and exitSide or nearestSide(exitPosition)
+            local startCorner, targetCorner, bestCost
+            for _, a in ipairs(corners) do
+                if a.sides[startSide] then
+                    for _, b in ipairs(corners) do
+                        if b.sides[targetSide] then
+                            local cost = (exitPosition - a.p).Magnitude
+                                + (a.p - b.p).Magnitude + (b.p - targetOutside).Magnitude
+                            if not bestCost or cost < bestCost then
+                                startCorner, targetCorner, bestCost = a, b, cost
+                            end
+                        end
+                    end
+                end
+            end
+
+            if startCorner then
+                if (exitPosition - startCorner.p).Magnitude > 2 then
+                    table.insert(points, startCorner.p)
+                end
+                if (startCorner.p - targetCorner.p).Magnitude > 2 then
+                    table.insert(points, targetCorner.p)
+                end
+            end
+            table.insert(points, targetOutside)
+            table.insert(points, Vector3.new(targetPosition.X, y, targetPosition.Z))
+            return points
+        end
         local function startFarmMovement()
             if automationRunning then return end
             stopFarmMovement()
@@ -662,37 +759,10 @@ function GameModule.Register(api)
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
-                                -- KillBall spans the Stage 3 shaft. Cross above its full bounding box,
-                                -- then descend vertically onto the +3 win block.
-                                local stage3CruiseCFrame
-                                if isStage3 then
-                                    local ballFolder = workspace:FindFirstChild("NPC & Piege")
-                                    ballFolder = ballFolder and ballFolder:FindFirstChild("Ball1")
-                                    local killBall = ballFolder and ballFolder:FindFirstChild("KillBall")
-                                    local ballTopY = targetPosition.Y
-                                    if killBall then
-                                        local ok, boxCFrame, boxSize = pcall(function()
-                                            if killBall:IsA("BasePart") then
-                                                return killBall.CFrame, killBall.Size
-                                            elseif killBall:IsA("Model") then
-                                                return killBall:GetBoundingBox()
-                                            end
-                                        end)
-                                        if ok and boxCFrame and boxSize then
-                                            ballTopY = math.max(ballTopY, boxCFrame.Position.Y + boxSize.Y / 2)
-                                        end
-                                    end
-                                    local cruiseY = math.max(root.Position.Y, targetPosition.Y, ballTopY) + 24
-                                    stage3CruiseCFrame = CFrame.new(
-                                        targetPosition.X, cruiseY, targetPosition.Z,
-                                        root.CFrame.RightVector.X, root.CFrame.RightVector.Y, root.CFrame.RightVector.Z,
-                                        root.CFrame.UpVector.X, root.CFrame.UpVector.Y, root.CFrame.UpVector.Z,
-                                        root.CFrame.LookVector.X, root.CFrame.LookVector.Y, root.CFrame.LookVector.Z
-                                    )
-                                end
+                                local stage3Route = isStage3 and getStage3SideRoute(root.Position, targetPosition) or nil
 
                                 if isStage3 then
-                                    status.Text = "Stage 3: flying above KillBall..."
+                                    status.Text = "Stage 3: routing around the outer edge..."
                                 elseif nearbyBoss then
                                     status.Text = "Avoiding " .. nearbyBoss .. "..."
                                 else
@@ -702,12 +772,13 @@ function GameModule.Register(api)
 
                                 local reached = false
                                 if teleportEnabled then
-                                    if isStage3 then
-                                        root.CFrame = CFrame.new(root.Position.X, stage3CruiseCFrame.Position.Y, root.Position.Z)
-                                        task.wait(0.1)
+                                    if isStage3 and stage3Route then
+                                        for _, waypoint in ipairs(stage3Route) do
+                                            if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
+                                            root.CFrame = CFrame.new(waypoint, targetPosition)
+                                            task.wait(0.08)
+                                        end
                                         if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                            root.CFrame = stage3CruiseCFrame
-                                            task.wait(0.1)
                                             root.CFrame = landingCFrame
                                             reached = true
                                         end
@@ -720,15 +791,14 @@ function GameModule.Register(api)
                                         end
                                     end
                                 else
-                                    if isStage3 then
-                                        local verticalCFrame = CFrame.new(root.Position.X, stage3CruiseCFrame.Position.Y, root.Position.Z)
-                                        local firstDistance = (root.Position - verticalCFrame.Position).Magnitude
-                                        reached = moveRootTo(root, verticalCFrame,
-                                            math.max(0.25, firstDistance / (24 * speedMultiplier)), token)
-                                        if reached then
-                                            local crossDistance = (verticalCFrame.Position - stage3CruiseCFrame.Position).Magnitude
-                                            reached = moveRootTo(root, stage3CruiseCFrame,
-                                                math.max(0.25, crossDistance / (24 * speedMultiplier)), token)
+                                    if isStage3 and stage3Route then
+                                        reached = true
+                                        for _, waypoint in ipairs(stage3Route) do
+                                            if not moveRootTo(root, CFrame.new(waypoint, targetPosition),
+                                                math.max(0.25, (root.Position - waypoint).Magnitude / (24 * speedMultiplier)), token) then
+                                                reached = false
+                                                break
+                                            end
                                         end
                                         if reached then
                                             reached = moveRootTo(root, landingCFrame, 0.35, token)
