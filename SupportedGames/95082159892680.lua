@@ -237,10 +237,9 @@ function GameModule.Register(api)
         end
 
         local function showUnsupportedWarning()
-            infoSequence += 1
-            local thisSequence = infoSequence
             setInfo("STAGE NOT SUPPORTED",
                 "Only World 1 / Win: 1 is currently supported.", 0, "warning")
+            local thisSequence = infoSequence
             task.delay(5, function()
                 if infoSequence == thisSequence and infoGui and infoGui.Parent then
                     infoGui:Destroy()
