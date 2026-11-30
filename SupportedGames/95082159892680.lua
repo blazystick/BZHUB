@@ -231,6 +231,17 @@ function GameModule.Register(api)
 
         local function stopFarm()
             farmSession += 1
+
+            -- Cancel the current movement immediately when the GUI is switched OFF.
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if humanoid and root then
+                humanoid:Move(Vector3.zero, false)
+                humanoid:MoveTo(root.Position)
+                local velocity = root.AssemblyLinearVelocity
+                root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+            end
         end
 
         local function startFarm()
@@ -280,7 +291,14 @@ function GameModule.Register(api)
 
                         local dx = root.Position.X - targetX
                         local dz = root.Position.Z - targetZ
-                        if (dx * dx + dz * dz) <= 6.25 then return true end
+                        if (dx * dx + dz * dz) <= 6.25 then
+                            -- Brake at the waypoint so momentum does not carry the character past it.
+                            humanoid:Move(Vector3.zero, false)
+                            humanoid:MoveTo(root.Position)
+                            local velocity = root.AssemblyLinearVelocity
+                            root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+                            return true
+                        end
 
                         if os.clock() - lastMove >= 0.12 then
                             humanoid.WalkSpeed = math.max(16, 16 * speedMultiplier)
