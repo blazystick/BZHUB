@@ -218,7 +218,143 @@ function GameModule.Register(api)
             UDim2.fromOffset(3, 190), UDim2.new(1, -6, 0, 22), 10, mutedColor, false)
 
 
-        -- Visual-only controls: gameplay automation has been removed.
+        -- Auto Farm Wins route
+        local farmEnabled = false
+        local teleportEnabled = false
+        local speedMultiplier = 5
+        local selectedWorld = nil
+        local draggingSlider = false
+        local mouse = player:GetMouse()
+        local previousMouseIcon = mouse.Icon
+        local sliderHovering = false
+        local farmSession = 0
+
+        local function stopFarm()
+            farmSession += 1
+        end
+
+        local function startFarm()
+            farmSession += 1
+            local mySession = farmSession
+
+            local function running()
+                return farmEnabled and farmSession == mySession
+            end
+
+            task.spawn(function()
+                local wins = player:WaitForChild("leaderstats"):WaitForChild("Wins")
+                local spawnPart = workspace:WaitForChild("SpawnLocation")
+                local treadmillFolder = workspace:WaitForChild("Treadmill"):WaitForChild("Treadmill")
+                local treadmill = treadmillFolder:GetChildren()[5]
+                local winBlock = workspace:WaitForChild("Structure"):WaitForChild("Stage2"):WaitForChild("WinBlock1")
+
+                local function positionOf(object)
+                    if object:IsA("BasePart") then return object.Position end
+                    return object:GetPivot().Position
+                end
+
+                local treadmillPos = positionOf(treadmill)
+                local winPos = positionOf(winBlock)
+                local spawnPos = spawnPart.Position
+
+                local function getCharacter()
+                    local character = player.Character or player.CharacterAdded:Wait()
+                    local humanoid = character:WaitForChild("Humanoid")
+                    local root = character:WaitForChild("HumanoidRootPart")
+                    return character, humanoid, root
+                end
+
+                local function moveToXZ(targetX, targetZ, oldWins)
+                    local started = os.clock()
+                    local lastMove = 0
+
+                    while running() do
+                        if oldWins and wins.Value > oldWins then return "WIN" end
+
+                        local character = player.Character
+                        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                        local root = character and character:FindFirstChild("HumanoidRootPart")
+                        if not humanoid or not root or humanoid.Health <= 0 then
+                            return false
+                        end
+
+                        local dx = root.Position.X - targetX
+                        local dz = root.Position.Z - targetZ
+                        if (dx * dx + dz * dz) <= 6.25 then return true end
+
+                        if os.clock() - lastMove >= 0.12 then
+                            humanoid.WalkSpeed = math.max(16, 16 * speedMultiplier)
+                            humanoid:MoveTo(Vector3.new(targetX, root.Position.Y, targetZ))
+                            lastMove = os.clock()
+                        end
+
+                        if os.clock() - started > 45 then return false end
+                        task.wait(0.05)
+                    end
+                    return false
+                end
+
+                while running() do
+                    local character = getCharacter()
+
+                    if not running() then break end
+                    status.Text = "Route: aligning Z..."
+
+                    -- First walk straight from spawn while keeping X fixed.
+                    moveToXZ(spawnPos.X, treadmillPos.Z)
+
+                    if not running() then break end
+                    status.Text = "Route: aligning X..."
+
+                    -- Then keep Z fixed and align with the treadmill X.
+                    moveToXZ(treadmillPos.X, treadmillPos.Z)
+
+                    if not running() then break end
+
+                    while running() and player.Character == character do
+                        local before = wins.Value
+                        status.Text = "Route: going to +1 Win..."
+
+                        local result = moveToXZ(winPos.X, winPos.Z, before)
+                        if result == "WIN" or wins.Value > before then
+                            status.Text = "Win received — resetting..."
+                            local humanoid = character:FindFirstChildOfClass("Humanoid")
+                            if humanoid then
+                                humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+                            end
+                            break
+                        end
+
+                        -- Give the win counter a short final chance to replicate.
+                        local checkUntil = os.clock() + 0.25
+                        while running() and os.clock() < checkUntil do
+                            if wins.Value > before then break end
+                            task.wait(0.05)
+                        end
+
+                        if wins.Value > before then
+                            status.Text = "Win received — resetting..."
+                            local humanoid = character:FindFirstChildOfClass("Humanoid")
+                            if humanoid then
+                                humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+                            end
+                            break
+                        end
+
+                        if not running() then break end
+                        status.Text = "Win not received — returning to treadmill..."
+                        moveToXZ(treadmillPos.X, treadmillPos.Z)
+                    end
+
+                    if running() then
+                        task.wait(0.2)
+                        if player.Character == character then
+                            player.CharacterAdded:Wait()
+                        end
+                    end
+                end
+            end)
+        end
         local farmEnabled = false
         local teleportEnabled = false
         local speedMultiplier = 5
@@ -592,7 +728,14 @@ function GameModule.Register(api)
             -- Keep the options background visible while OFF; collapse it while ON.
             animateOptions(not enabled)
 
-            status.Text = "Interface preview only — mechanics are not installed."
+            if enabled then
+                status.Text = "Starting +1 Win route..."
+                startFarm()
+            else
+                stopFarm()
+                status.Text = "Farm is disabled."
+            end
+
             if not enabled and not teleportEnabled then
                 setPickerVisible(false)
             end
