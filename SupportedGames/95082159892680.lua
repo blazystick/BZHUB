@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 46
+-- BZHUB Automation module revision 47
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -610,13 +610,13 @@ function GameModule.Register(api)
         local function stopFarmMovement()
             farmMovementToken += 1
             automationRunning = false
-remove tween cancellation        end
+        end
 
-remove CFrame tween mover        local function touchWinBlock(root, target)
+        local function touchWinBlock(root, target)
             if not root or not root.Parent or not target or not target.Parent then return end
             local character = root.Parent
 
-remove win touch teleport            if type(firetouchinterest) == "function" then
+            if type(firetouchinterest) == "function" then
                 for _, part in ipairs(character:GetDescendants()) do
                     if part:IsA("BasePart") and part ~= target then
                         pcall(function()
