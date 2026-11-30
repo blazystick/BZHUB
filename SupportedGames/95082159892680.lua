@@ -280,15 +280,20 @@ function GameModule.Register(api)
                     local maxSpeed = math.max(16, 16 * speedMultiplier)
                     local lastMove = 0
 
-                    local function brake(humanoid, root)
-                        -- Cancel Humanoid's active MoveTo command, then actively
-                        -- remove horizontal momentum for several rendered frames.
+                    local function hardStop(humanoid, root)
+                        -- Cancel the active MoveTo and remove momentum immediately.
                         humanoid:Move(Vector3.zero, false)
                         humanoid:MoveTo(root.Position)
-                        for _ = 1, 5 do
+                        humanoid.WalkSpeed = 0
+
+                        -- Correct only the final high-speed frame displacement so
+                        -- the character cannot coast past the waypoint into Stage 2.
+                        local current = root.CFrame
+                        root.CFrame = CFrame.new(targetX, current.Position.Y, targetZ) * (current - current.Position)
+                        for _ = 1, 3 do
                             if not running() or not root.Parent then break end
-                            local velocity = root.AssemblyLinearVelocity
-                            root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+                            root.AssemblyLinearVelocity = Vector3.zero
+                            root.AssemblyAngularVelocity = Vector3.zero
                             RunService.Heartbeat:Wait()
                         end
                     end
@@ -307,27 +312,22 @@ function GameModule.Register(api)
                         local dz = targetZ - root.Position.Z
                         local distance = math.sqrt(dx * dx + dz * dz)
 
-                        -- Start slowing well before the waypoint. At 30x, a
-                        -- normal MoveTo command can otherwise carry the player past it.
-                        local brakingDistance = math.clamp(maxSpeed * 0.16, 12, 48)
-                        local approachSpeed = maxSpeed
-                        if distance < brakingDistance then
-                            approachSpeed = math.clamp(maxSpeed * (distance / brakingDistance), 16, maxSpeed)
-                        end
-                        humanoid.WalkSpeed = approachSpeed
-
-                        if distance <= 1.25 then
-                            brake(humanoid, root)
+                        -- No gradual approach slowdown: keep full selected speed,
+                        -- then hard-stop inside one-frame travel distance.
+                        humanoid.WalkSpeed = maxSpeed
+                        local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
+                        if distance <= stopRadius then
+                            hardStop(humanoid, root)
                             return true
                         end
 
-                        if os.clock() - lastMove >= 0.04 then
+                        if os.clock() - lastMove >= 0.03 then
                             humanoid:MoveTo(Vector3.new(targetX, root.Position.Y, targetZ))
                             lastMove = os.clock()
                         end
 
                         if os.clock() - started > 45 then
-                            brake(humanoid, root)
+                            hardStop(humanoid, root)
                             return false
                         end
                         RunService.Heartbeat:Wait()
