@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 32
+-- BZHUB Automation module revision 33
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -656,12 +656,44 @@ function GameModule.Register(api)
                             else
                                 local beforeWins = wins.Value
                                 local targetPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 2.5, 0)
+                                local isStage3 = targetConfig.reward == 3
                                 local safePosition, nearbyBoss = getSafeApproach(targetPosition)
                                 local stagingPosition = safePosition + Vector3.new(0, 13, 0)
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
-                                if nearbyBoss then
+                                -- KillBall spans the Stage 3 shaft. Cross above its full bounding box,
+                                -- then descend vertically onto the +3 win block.
+                                local stage3CruiseCFrame
+                                if isStage3 then
+                                    local ballFolder = workspace:FindFirstChild("NPC & Piege")
+                                    ballFolder = ballFolder and ballFolder:FindFirstChild("Ball1")
+                                    local killBall = ballFolder and ballFolder:FindFirstChild("KillBall")
+                                    local ballTopY = targetPosition.Y
+                                    if killBall then
+                                        local ok, boxCFrame, boxSize = pcall(function()
+                                            if killBall:IsA("BasePart") then
+                                                return killBall.CFrame, killBall.Size
+                                            elseif killBall:IsA("Model") then
+                                                return killBall:GetBoundingBox()
+                                            end
+                                        end)
+                                        if ok and boxCFrame and boxSize then
+                                            ballTopY = math.max(ballTopY, boxCFrame.Position.Y + boxSize.Y / 2)
+                                        end
+                                    end
+                                    local cruiseY = math.max(root.Position.Y, targetPosition.Y, ballTopY) + 24
+                                    stage3CruiseCFrame = CFrame.new(
+                                        targetPosition.X, cruiseY, targetPosition.Z,
+                                        root.CFrame.RightVector.X, root.CFrame.RightVector.Y, root.CFrame.RightVector.Z,
+                                        root.CFrame.UpVector.X, root.CFrame.UpVector.Y, root.CFrame.UpVector.Z,
+                                        root.CFrame.LookVector.X, root.CFrame.LookVector.Y, root.CFrame.LookVector.Z
+                                    )
+                                end
+
+                                if isStage3 then
+                                    status.Text = "Stage 3: flying above KillBall..."
+                                elseif nearbyBoss then
                                     status.Text = "Avoiding " .. nearbyBoss .. "..."
                                 else
                                     status.Text = (teleportEnabled and "Teleporting to " or "Moving to ")
@@ -670,35 +702,63 @@ function GameModule.Register(api)
 
                                 local reached = false
                                 if teleportEnabled then
-                                    root.CFrame = stagingCFrame
-                                    task.wait(0.12)
-                                    if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                        root.CFrame = landingCFrame
-                                        reached = true
+                                    if isStage3 then
+                                        root.CFrame = CFrame.new(root.Position.X, stage3CruiseCFrame.Position.Y, root.Position.Z)
+                                        task.wait(0.1)
+                                        if farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                            root.CFrame = stage3CruiseCFrame
+                                            task.wait(0.1)
+                                            root.CFrame = landingCFrame
+                                            reached = true
+                                        end
+                                    else
+                                        root.CFrame = stagingCFrame
+                                        task.wait(0.12)
+                                        if farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                            root.CFrame = landingCFrame
+                                            reached = true
+                                        end
                                     end
                                 else
-                                    local distance = (root.Position - stagingCFrame.Position).Magnitude
-                                    local travelTime = math.max(0.22, distance / (24 * speedMultiplier))
-                                    reached = moveRootTo(root, stagingCFrame, travelTime, token)
-                                    if reached then
-                                        reached = moveRootTo(root, landingCFrame, 0.25, token)
+                                    if isStage3 then
+                                        local verticalCFrame = CFrame.new(root.Position.X, stage3CruiseCFrame.Position.Y, root.Position.Z)
+                                        local firstDistance = (root.Position - verticalCFrame.Position).Magnitude
+                                        reached = moveRootTo(root, verticalCFrame,
+                                            math.max(0.25, firstDistance / (24 * speedMultiplier)), token)
+                                        if reached then
+                                            local crossDistance = (verticalCFrame.Position - stage3CruiseCFrame.Position).Magnitude
+                                            reached = moveRootTo(root, stage3CruiseCFrame,
+                                                math.max(0.25, crossDistance / (24 * speedMultiplier)), token)
+                                        end
+                                        if reached then
+                                            reached = moveRootTo(root, landingCFrame, 0.35, token)
+                                        end
+                                    else
+                                        local distance = (root.Position - stagingCFrame.Position).Magnitude
+                                        local travelTime = math.max(0.22, distance / (24 * speedMultiplier))
+                                        reached = moveRootTo(root, stagingCFrame, travelTime, token)
+                                        if reached then
+                                            reached = moveRootTo(root, landingCFrame, 0.25, token)
+                                        end
                                     end
                                 end
 
                                 if reached and farmMovementToken == token then
-                                    touchWinBlock(root, target)
-                                    local deadline = os.clock() + 3.5
-                                    while os.clock() < deadline and farmMovementToken == token do
-                                        if wins.Parent and wins.Value > beforeWins then break end
-                                        task.wait(0.1)
+                                    -- Stay on the selected win block until the server confirms the reward.
+                                    -- Re-trigger touch while remaining at the landing point; never time out and leave.
+                                    status.Text = "At +" .. tostring(targetConfig.reward) .. " block — waiting for Win..."
+                                    while farmMovementToken == token and (farmEnabled or teleportEnabled)
+                                        and wins.Parent and wins.Value <= beforeWins do
+                                        if root and root.Parent then
+                                            root.CFrame = landingCFrame
+                                            touchWinBlock(root, target)
+                                        end
+                                        task.wait(0.45)
                                     end
 
                                     if wins.Parent and wins.Value > beforeWins then
                                         status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins received. Retrying selected target..."
                                         task.wait(0.35)
-                                    else
-                                        status.Text = "No Win received — retrying the same block..."
-                                        task.wait(0.65)
                                     end
                                 else
                                     task.wait(0.25)
