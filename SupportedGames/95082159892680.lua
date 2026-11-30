@@ -101,7 +101,7 @@ function GameModule.Register(api)
         local options = make("Frame", {
             Name = "FarmOptions",
             Position = UDim2.fromOffset(14, 68),
-            Size = UDim2.new(1, -28, 0, 222),
+            Size = UDim2.new(1, -28, 0, 130),
             BackgroundTransparency = 1
         }, card)
 
