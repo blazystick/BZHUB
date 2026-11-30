@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 34
+-- BZHUB Automation module revision 35
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -713,8 +713,31 @@ function GameModule.Register(api)
                 if (exitPosition - startCorner.p).Magnitude > 2 then
                     table.insert(points, startCorner.p)
                 end
-                if (startCorner.p - targetCorner.p).Magnitude > 2 then
-                    table.insert(points, targetCorner.p)
+                local startIndex, targetIndex
+                for index, corner in ipairs(corners) do
+                    if corner == startCorner then startIndex = index end
+                    if corner == targetCorner then targetIndex = index end
+                end
+                if startIndex and targetIndex and startIndex ~= targetIndex then
+                    local clockwiseDistance, counterDistance = 0, 0
+                    local index = startIndex
+                    while index ~= targetIndex do
+                        local nextIndex = index % #corners + 1
+                        clockwiseDistance += (corners[index].p - corners[nextIndex].p).Magnitude
+                        index = nextIndex
+                    end
+                    index = startIndex
+                    while index ~= targetIndex do
+                        local previousIndex = (index - 2) % #corners + 1
+                        counterDistance += (corners[index].p - corners[previousIndex].p).Magnitude
+                        index = previousIndex
+                    end
+                    local direction = clockwiseDistance <= counterDistance and 1 or -1
+                    index = startIndex
+                    while index ~= targetIndex do
+                        index = direction == 1 and (index % #corners + 1) or ((index - 2) % #corners + 1)
+                        table.insert(points, corners[index].p)
+                    end
                 end
             end
             table.insert(points, targetOutside)
