@@ -1139,6 +1139,10 @@ function GameModule.Register(api)
             if not parent then
                 stopFarmMovement()
                 stopSpeedBoost()
+                if killBallRemovalConnection then
+                    killBallRemovalConnection:Disconnect()
+                    killBallRemovalConnection = nil
+                end
                 mouse.Icon = previousMouseIcon
                 if pickerFollowConnection then pickerFollowConnection:Disconnect() end
                 if pickerGui and pickerGui.Parent then pickerGui:Destroy() end
