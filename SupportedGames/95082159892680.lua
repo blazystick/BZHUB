@@ -277,7 +277,21 @@ function GameModule.Register(api)
 
                 local function moveToXZ(targetX, targetZ, oldWins)
                     local started = os.clock()
+                    local maxSpeed = math.max(16, 16 * speedMultiplier)
                     local lastMove = 0
+
+                    local function brake(humanoid, root)
+                        -- Cancel Humanoid's active MoveTo command, then actively
+                        -- remove horizontal momentum for several rendered frames.
+                        humanoid:Move(Vector3.zero, false)
+                        humanoid:MoveTo(root.Position)
+                        for _ = 1, 5 do
+                            if not running() or not root.Parent then break end
+                            local velocity = root.AssemblyLinearVelocity
+                            root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+                            RunService.Heartbeat:Wait()
+                        end
+                    end
 
                     while running() do
                         if oldWins and wins.Value > oldWins then return "WIN" end
@@ -289,29 +303,37 @@ function GameModule.Register(api)
                             return false
                         end
 
-                        local dx = root.Position.X - targetX
-                        local dz = root.Position.Z - targetZ
-                        if (dx * dx + dz * dz) <= 6.25 then
-                            -- Brake at the waypoint so momentum does not carry the character past it.
-                            humanoid:Move(Vector3.zero, false)
-                            humanoid:MoveTo(root.Position)
-                            local velocity = root.AssemblyLinearVelocity
-                            root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+                        local dx = targetX - root.Position.X
+                        local dz = targetZ - root.Position.Z
+                        local distance = math.sqrt(dx * dx + dz * dz)
+
+                        -- Start slowing well before the waypoint. At 30x, a
+                        -- normal MoveTo command can otherwise carry the player past it.
+                        local brakingDistance = math.clamp(maxSpeed * 0.16, 12, 48)
+                        local approachSpeed = maxSpeed
+                        if distance < brakingDistance then
+                            approachSpeed = math.clamp(maxSpeed * (distance / brakingDistance), 16, maxSpeed)
+                        end
+                        humanoid.WalkSpeed = approachSpeed
+
+                        if distance <= 1.25 then
+                            brake(humanoid, root)
                             return true
                         end
 
-                        if os.clock() - lastMove >= 0.12 then
-                            humanoid.WalkSpeed = math.max(16, 16 * speedMultiplier)
+                        if os.clock() - lastMove >= 0.04 then
                             humanoid:MoveTo(Vector3.new(targetX, root.Position.Y, targetZ))
                             lastMove = os.clock()
                         end
 
-                        if os.clock() - started > 45 then return false end
-                        task.wait(0.05)
+                        if os.clock() - started > 45 then
+                            brake(humanoid, root)
+                            return false
+                        end
+                        RunService.Heartbeat:Wait()
                     end
                     return false
                 end
-
                 while running() do
                     local character = getCharacter()
 
