@@ -4,7 +4,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-print("V4 LOADED")
+print("V5 LOADED")
 
 --==================================================
 -- CONFIGURATION
@@ -2875,7 +2875,7 @@ end
 local gameModuleFile = tostring(game.PlaceId) .. ".lua"
 
 local GAME_MODULE_URL =
-    "https://raw.githubusercontent.com/blazystick/BZHUB/eef43f139add653be98143761d9db49986900b0d/SupportedGames/"
+    "https://raw.githubusercontent.com/blazystick/BZHUB/40f21b287cbd12c676b1e67b6590ae026195259c/SupportedGames/"
     .. gameModuleFile
 
 print("[BZHUB] Selected game module:", gameModuleFile)
