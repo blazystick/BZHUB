@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 43
+-- BZHUB Automation module revision 44
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -231,6 +231,7 @@ function GameModule.Register(api)
         local previousMouseIcon = mouse.Icon
         local sliderHovering = false
         local originalSpeeds = {}
+        local normalWalking = false
 
         local function setSpeed(value)
             speedMultiplier = math.clamp(value, 5, 30)
@@ -453,7 +454,7 @@ function GameModule.Register(api)
         local function startSpeedBoost()
             if speedConnection then speedConnection:Disconnect() end
             speedConnection = RunService.Heartbeat:Connect(function()
-                if not farmEnabled or teleportEnabled then return end
+                if not farmEnabled or teleportEnabled or normalWalking then return end
                 local character = player.Character
                 local humanoid = character and character:FindFirstChildOfClass("Humanoid")
                 if humanoid then
@@ -662,6 +663,36 @@ function GameModule.Register(api)
             end
         end
 
+        local function walkNormallyTo(root, destination, token)
+            if not root or not root.Parent then return false end
+            local character = root.Parent
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if not humanoid then return false end
+
+            local previousSpeed = humanoid.WalkSpeed
+            normalWalking = true
+            humanoid.WalkSpeed = originalSpeeds[humanoid] or 16
+            local goal = destination.Position
+            humanoid:MoveTo(goal)
+
+            local deadline = os.clock() + math.max(5, (goal - root.Position).Magnitude / 10 + 5)
+            local reached = false
+            while farmMovementToken == token and (farmEnabled or teleportEnabled)
+                and humanoid.Parent and root.Parent and os.clock() < deadline do
+                if (root.Position - goal).Magnitude <= 3.5 then
+                    reached = true
+                    break
+                end
+                task.wait(0.1)
+            end
+
+            normalWalking = false
+            if humanoid.Parent then
+                humanoid.WalkSpeed = previousSpeed
+            end
+            return reached and farmMovementToken == token
+        end
+
         local function getPathWaypoints(startPosition, endPosition)
             local PathfindingService = game:GetService("PathfindingService")
             local path = PathfindingService:CreatePath({
@@ -727,16 +758,11 @@ function GameModule.Register(api)
                 end
 
                 local destination = CFrame.new(waypoint, targetPosition)
-                if teleportEnabled then
-                    root.CFrame = destination
-                    task.wait(0.12)
-                else
-                    local distance = (root.Position - waypoint).Magnitude
-                    if not moveRootTo(root, destination,
-                        math.max(0.3, distance / (24 * speedMultiplier)), token) then
-                        reached = false
-                        break
-                    end
+                -- Fly smoothly above the Stage 2 obstacles at a fixed travel rate.
+                local distance = (root.Position - waypoint).Magnitude
+                if not moveRootTo(root, destination, math.max(0.25, distance / 55), token) then
+                    reached = false
+                    break
                 end
             end
 
@@ -970,14 +996,14 @@ function GameModule.Register(api)
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
                                             if stage3Route then
                                                 for _, waypoint in ipairs(stage3Route) do
-                                                    if farmMovementToken ~= token or not (farmEnabled or teleportEnabled) then break end
-                                                    root.CFrame = CFrame.new(waypoint, targetPosition)
-                                                    task.wait(0.08)
+                                                    if not walkNormallyTo(root, CFrame.new(waypoint, targetPosition), token) then
+                                                        reached = false
+                                                        break
+                                                    end
                                                 end
                                             end
                                             if farmMovementToken == token and (farmEnabled or teleportEnabled) then
-                                                root.CFrame = landingCFrame
-                                                reached = true
+                                                reached = walkNormallyTo(root, landingCFrame, token)
                                             end
                                         end
                                     elseif isStage3 and stage3Route then
@@ -1005,8 +1031,7 @@ function GameModule.Register(api)
                                             print("[BZHUB] Gate Passed: " .. stage2ExitGate:GetFullName())
                                             if stage3Route then
                                                 for _, waypoint in ipairs(stage3Route) do
-                                                    if not moveRootTo(root, CFrame.new(waypoint, targetPosition),
-                                                        math.max(0.25, (root.Position - waypoint).Magnitude / (24 * speedMultiplier)), token) then
+                                                    if not walkNormallyTo(root, CFrame.new(waypoint, targetPosition), token) then
                                                         reached = false
                                                         break
                                                     end
@@ -1014,7 +1039,7 @@ function GameModule.Register(api)
                                             end
                                         end
                                         if reached then
-                                            reached = moveRootTo(root, landingCFrame, 0.35, token)
+                                            reached = walkNormallyTo(root, landingCFrame, token)
                                         end
                                     elseif isStage3 and stage3Route then
                                         reached = true
