@@ -282,6 +282,9 @@ function GameModule.Register(api)
                 humanoid:MoveTo(root.Position)
                 local velocity = root.AssemblyLinearVelocity
                 root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+                if cachedHumanoid == humanoid and baseWalkSpeed then
+                    humanoid.WalkSpeed = baseWalkSpeed
+                end
             end
         end
 
@@ -318,11 +321,7 @@ function GameModule.Register(api)
 
                 local function moveToXZ(targetX, targetZ, oldWins)
                     local started = os.clock()
-                    if cachedHumanoid ~= humanoid then
-                        cachedHumanoid = humanoid
-                        baseWalkSpeed = humanoid.WalkSpeed
-                    end
-                    local maxSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
+                    local maxSpeed = 0
                     local lastMove = 0
 
                     local function hardStop(humanoid, root)
@@ -357,8 +356,12 @@ function GameModule.Register(api)
                         local dz = targetZ - root.Position.Z
                         local distance = math.sqrt(dx * dx + dz * dz)
 
-                        -- No gradual approach slowdown: keep full selected speed,
-                        -- then hard-stop inside one-frame travel distance.
+                        -- Apply the selected additive speed immediately, without acceleration tweening.
+                        if cachedHumanoid ~= humanoid then
+                            cachedHumanoid = humanoid
+                            baseWalkSpeed = humanoid.WalkSpeed
+                        end
+                        maxSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
                         humanoid.WalkSpeed = maxSpeed
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
@@ -450,7 +453,7 @@ function GameModule.Register(api)
             speedValue.Text = string.format("+%d", speedBoost)
             local character = player.Character
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            if humanoid then
+            if humanoid and farmEnabled then
                 if cachedHumanoid ~= humanoid then
                     cachedHumanoid = humanoid
                     baseWalkSpeed = humanoid.WalkSpeed
