@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 39
+-- BZHUB Automation module revision 40
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -10,57 +10,7 @@ function GameModule.Register(api)
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
 
-        -- Keep the Stage 3 KillBall anchored and non-blocking locally.
-        -- If the game unanchors any part, immediately anchor it again.
-        local killBallConnections = {}
-        task.spawn(function()
-            local npcFolder = workspace:WaitForChild("NPC & Piege", 15)
-            local ballFolder = npcFolder and npcFolder:WaitForChild("Ball1", 15)
-            if not ballFolder then return end
-
-            local configuredParts = setmetatable({}, {__mode = "k"})
-
-            local function configureKillBall(object)
-                if not object or object.Name ~= "KillBall" then return end
-
-                local function configurePart(part)
-                    if not part:IsA("BasePart") or configuredParts[part] then return end
-                    configuredParts[part] = true
-
-                    pcall(function()
-                        part.Anchored = true
-                        part.CanTouch = false
-                        part.CanCollide = false
-                        part.CanQuery = false
-                    end)
-
-                    table.insert(killBallConnections, part:GetPropertyChangedSignal("Anchored"):Connect(function()
-                        if part.Parent and not part.Anchored then
-                            pcall(function() part.Anchored = true end)
-                        end
-                    end))
-                end
-
-                if object:IsA("BasePart") then
-                    configurePart(object)
-                end
-                for _, descendant in ipairs(object:GetDescendants()) do
-                    configurePart(descendant)
-                end
-            end
-
-            configureKillBall(ballFolder:FindFirstChild("KillBall"))
-            table.insert(killBallConnections, ballFolder.DescendantAdded:Connect(function(descendant)
-                local current = descendant
-                while current and current ~= ballFolder do
-                    if current.Name == "KillBall" then
-                        configureKillBall(current)
-                        break
-                    end
-                    current = current.Parent
-                end
-            end))
-        end)
+        -- KillBall is never modified by this client module.
 
         local accent = Color3.fromRGB(91, 190, 255)
         local panelColor = Color3.fromRGB(16, 21, 32)
@@ -530,6 +480,52 @@ function GameModule.Register(api)
         local farmMovementTween
         local automationRunning = false
         local lastObservedWins = nil
+
+        -- Report each named gate once per crossing. Re-entering the same gate
+        -- after leaving it produces a new message.
+        task.spawn(function()
+            local gateInside = setmetatable({}, {__mode = "k"})
+            while player.Parent do
+                local character = player.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                local structure = workspace:FindFirstChild("Structure")
+
+                if root and structure then
+                    for _, gate in ipairs(structure:GetDescendants()) do
+                        local gateName = string.lower(gate.Name)
+                        local isGate = string.find(gateName, "transparentwall", 1, true)
+                            or string.find(gateName, "safezone", 1, true)
+                            or string.find(gateName, "gate", 1, true)
+
+                        if isGate and (gate:IsA("BasePart") or gate:IsA("Model")) then
+                            local boxCFrame, boxSize
+                            local ok = pcall(function()
+                                if gate:IsA("BasePart") then
+                                    boxCFrame, boxSize = gate.CFrame, gate.Size
+                                else
+                                    boxCFrame, boxSize = gate:GetBoundingBox()
+                                end
+                            end)
+
+                            if ok and boxCFrame and boxSize then
+                                local localPosition = boxCFrame:PointToObjectSpace(root.Position)
+                                local inside = math.abs(localPosition.X) <= boxSize.X / 2 + 1.5
+                                    and math.abs(localPosition.Y) <= boxSize.Y / 2 + 3
+                                    and math.abs(localPosition.Z) <= boxSize.Z / 2 + 1.5
+
+                                if inside and not gateInside[gate] then
+                                    gateInside[gate] = true
+                                    print("[BZHUB] Gate Passed: " .. gate:GetFullName())
+                                elseif not inside then
+                                    gateInside[gate] = nil
+                                end
+                            end
+                        end
+                    end
+                end
+                task.wait(0.12)
+            end
+        end)
 
         local function getWinTarget(path)
             local current = workspace
