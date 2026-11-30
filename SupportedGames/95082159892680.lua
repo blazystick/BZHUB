@@ -742,6 +742,16 @@ function GameModule.Register(api)
             animateOptions(not enabled)
 
             if enabled then
+                if not selectedWorld then
+                    farmEnabled = false
+                    mainState.Text = "OFF"
+                    mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
+                    mainToggle.BackgroundColor3 = cardColor
+                    animateOptions(true)
+                    status.Text = "Farm is OFF. Select a world first."
+                    showWorldWarning()
+                    return
+                end
                 if selectedWorld ~= "[ World 1 ] Win: 1" then
                     farmEnabled = false
                     mainState.Text = "OFF"
@@ -752,6 +762,11 @@ function GameModule.Register(api)
                     showWorldWarning()
                     showUnsupportedWarning()
                     return
+                end
+                if infoGui and infoGui.Parent then
+                    infoGui:Destroy()
+                    infoGui = nil
+                    infoPanel = nil
                 end
                 status.Text = "Starting +1 Win route..."
                 startFarm()
