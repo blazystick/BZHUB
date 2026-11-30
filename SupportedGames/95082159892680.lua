@@ -231,8 +231,8 @@ function GameModule.Register(api)
         local originalSpeeds = {}
 
         local function setSpeed(value)
-            speedMultiplier = math.clamp(value, 100, 500)
-            local alpha = (speedMultiplier - 100) / 400
+            speedMultiplier = math.clamp(value, 40, 120)
+            local alpha = (speedMultiplier - 40) / 80
             local info = TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             TweenService:Create(sliderFill, info, {
                 Size = UDim2.new(alpha, 0, 1, 0)
@@ -529,6 +529,14 @@ function GameModule.Register(api)
                 table.insert(positions, {name = "Ballerina", position = ballerinaPosition})
             end
 
+            -- Stage 3 flying hazard: route around KillBall rather than through it.
+            local ballFolder = npcFolder:FindFirstChild("Ball1")
+            local killBall = ballFolder and ballFolder:FindFirstChild("KillBall")
+            local killBallPosition = getObjectPosition(killBall)
+            if killBallPosition then
+                table.insert(positions, {name = "KillBall", position = killBallPosition})
+            end
+
             local tsunamiFolder = npcFolder:FindFirstChild("Tsunami1")
             local tsunami = tsunamiFolder and tsunamiFolder:FindFirstChild("Tsunami")
             local tsunamiPosition = getObjectPosition(tsunami)
@@ -606,10 +614,12 @@ function GameModule.Register(api)
                 end
             end
 
-            if closestBoss and closestDistance < 110 then
+            if closestBoss and closestDistance < 140 then
                 local away = targetPosition - closestBoss.position
                 if away.Magnitude < 0.01 then away = Vector3.new(1, 0, 0) end
-                return targetPosition + away.Unit * 28, closestBoss.name
+                -- Give the flying KillBall a wider clearance radius.
+                local clearance = closestBoss.name == "KillBall" and 48 or 32
+                return targetPosition + away.Unit * clearance, closestBoss.name
             end
             return targetPosition, nil
         end
@@ -901,7 +911,7 @@ function GameModule.Register(api)
                 (input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X,
                 0, 1
             )
-            setSpeed(100 + alpha * 400)
+            setSpeed(40 + alpha * 80)
         end
 
         sliderTrack.InputBegan:Connect(function(input)
