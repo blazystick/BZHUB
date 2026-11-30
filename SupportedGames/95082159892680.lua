@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 36
+-- BZHUB Automation module revision 37
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -10,24 +10,36 @@ function GameModule.Register(api)
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
 
-        -- Remove the Stage 3 KillBall locally as soon as this game module loads.
-        -- Keep watching its folder in case the game recreates the hazard.
+        -- Neutralize the Stage 3 KillBall locally and keep doing so if it respawns.
         local killBallRemovalConnection
         task.spawn(function()
             local npcFolder = workspace:WaitForChild("NPC & Piege", 15)
             local ballFolder = npcFolder and npcFolder:WaitForChild("Ball1", 15)
             if not ballFolder then return end
 
-            local function removeKillBall(object)
-                if object and object.Name == "KillBall" then
-                    pcall(function() object:Destroy() end)
-                end
+            local function neutralizeKillBall(object)
+                if not object or object.Name ~= "KillBall" then return end
+                pcall(function()
+                    for _, descendant in ipairs(object:GetDescendants()) do
+                        if descendant:IsA("BasePart") then
+                            descendant.CanTouch = false
+                            descendant.CanCollide = false
+                            descendant.CanQuery = false
+                        end
+                    end
+                    if object:IsA("BasePart") then
+                        object.CanTouch = false
+                        object.CanCollide = false
+                        object.CanQuery = false
+                    end
+                    object:Destroy()
+                end)
             end
 
-            removeKillBall(ballFolder:FindFirstChild("KillBall"))
-            killBallRemovalConnection = ballFolder.ChildAdded:Connect(function(child)
-                if child.Name == "KillBall" then
-                    removeKillBall(child)
+            neutralizeKillBall(ballFolder:FindFirstChild("KillBall"))
+            killBallRemovalConnection = ballFolder.DescendantAdded:Connect(function(descendant)
+                if descendant.Name == "KillBall" then
+                    neutralizeKillBall(descendant)
                 end
             end)
         end)
@@ -499,6 +511,7 @@ function GameModule.Register(api)
         local farmMovementToken = 0
         local farmMovementTween
         local automationRunning = false
+        local lastObservedWins = nil
 
         local function getWinTarget(path)
             local current = workspace
@@ -549,14 +562,6 @@ function GameModule.Register(api)
             local ballerinaPosition = getObjectPosition(ballerina)
             if ballerinaPosition then
                 table.insert(positions, {name = "Ballerina", position = ballerinaPosition})
-            end
-
-            -- Stage 3 flying hazard: route around KillBall rather than through it.
-            local ballFolder = npcFolder:FindFirstChild("Ball1")
-            local killBall = ballFolder and ballFolder:FindFirstChild("KillBall")
-            local killBallPosition = getObjectPosition(killBall)
-            if killBallPosition then
-                table.insert(positions, {name = "KillBall", position = killBallPosition})
             end
 
             local tsunamiFolder = npcFolder:FindFirstChild("Tsunami1")
@@ -786,6 +791,18 @@ function GameModule.Register(api)
                         local root = character and character:FindFirstChild("HumanoidRootPart")
                         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
                         local wins = getWinsValue()
+                        if wins then
+                            if lastObservedWins == nil then
+                                lastObservedWins = wins.Value
+                            elseif wins.Value > lastObservedWins then
+                                local gained = wins.Value - lastObservedWins
+                                lastObservedWins = wins.Value
+                                status.Text = "+" .. tostring(gained) .. " manual/extra Wins detected."
+                                task.wait(1.1)
+                            elseif wins.Value < lastObservedWins then
+                                lastObservedWins = wins.Value
+                            end
+                        end
 
                         if not root or not humanoid or humanoid.Health <= 0 or not wins then
                             status.Text = not wins and "Waiting for leaderstats.Wins..." or "Waiting for character..."
@@ -859,21 +876,26 @@ function GameModule.Register(api)
                                 end
 
                                 if reached and farmMovementToken == token then
-                                    -- Stay on the selected win block until the server confirms the reward.
-                                    -- Re-trigger touch while remaining at the landing point; never time out and leave.
-                                    status.Text = "At +" .. tostring(targetConfig.reward) .. " block — waiting for Win..."
+                                    -- Wait for a bounded time only. Wins gained manually are also detected.
+                                    status.Text = "At +" .. tostring(targetConfig.reward) .. " block — checking Win..."
+                                    local waitStarted = os.clock()
+                                    local winTimeout = 8
                                     while farmMovementToken == token and (farmEnabled or teleportEnabled)
-                                        and wins.Parent and wins.Value <= beforeWins do
+                                        and wins.Parent and wins.Value <= beforeWins
+                                        and os.clock() - waitStarted < winTimeout do
                                         if root and root.Parent then
                                             root.CFrame = landingCFrame
                                             touchWinBlock(root, target)
                                         end
-                                        task.wait(0.45)
+                                        task.wait(0.35)
                                     end
 
                                     if wins.Parent and wins.Value > beforeWins then
-                                        status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins received. Retrying selected target..."
-                                        task.wait(0.35)
+                                        status.Text = "+" .. tostring(wins.Value - beforeWins) .. " Wins detected. Continuing..."
+                                        task.wait(1.1)
+                                    elseif farmMovementToken == token and (farmEnabled or teleportEnabled) then
+                                        status.Text = "Win not detected — retrying target..."
+                                        task.wait(0.6)
                                     end
                                 else
                                     task.wait(0.25)
