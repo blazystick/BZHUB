@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 35
+-- BZHUB Automation module revision 36
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -9,6 +9,28 @@ function GameModule.Register(api)
         local UserInputService = game:GetService("UserInputService")
         local player = Players.LocalPlayer
         local playerGui = player:WaitForChild("PlayerGui")
+
+        -- Remove the Stage 3 KillBall locally as soon as this game module loads.
+        -- Keep watching its folder in case the game recreates the hazard.
+        local killBallRemovalConnection
+        task.spawn(function()
+            local npcFolder = workspace:WaitForChild("NPC & Piege", 15)
+            local ballFolder = npcFolder and npcFolder:WaitForChild("Ball1", 15)
+            if not ballFolder then return end
+
+            local function removeKillBall(object)
+                if object and object.Name == "KillBall" then
+                    pcall(function() object:Destroy() end)
+                end
+            end
+
+            removeKillBall(ballFolder:FindFirstChild("KillBall"))
+            killBallRemovalConnection = ballFolder.ChildAdded:Connect(function(child)
+                if child.Name == "KillBall" then
+                    removeKillBall(child)
+                end
+            end)
+        end)
 
         local accent = Color3.fromRGB(91, 190, 255)
         local panelColor = Color3.fromRGB(16, 21, 32)
