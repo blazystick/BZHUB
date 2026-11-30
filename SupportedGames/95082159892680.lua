@@ -478,7 +478,6 @@ function GameModule.Register(api)
         }
 
         local farmMovementToken = 0
-        local farmMovementTween
         local automationRunning = false
         local lastObservedWins = nil
 
@@ -611,40 +610,13 @@ function GameModule.Register(api)
         local function stopFarmMovement()
             farmMovementToken += 1
             automationRunning = false
-            if farmMovementTween then
-                pcall(function() farmMovementTween:Cancel() end)
-                farmMovementTween = nil
-            end
-        end
+remove tween cancellation        end
 
-        local function moveRootTo(root, destination, duration, token)
-            if farmMovementToken ~= token or not root or not root.Parent then
-                return false
-            end
-            local distance = (root.Position - destination.Position).Magnitude
-            local tweenInfo = TweenInfo.new(
-                math.max(0.18, duration or (distance / (24 * speedMultiplier))),
-                Enum.EasingStyle.Linear,
-                Enum.EasingDirection.Out
-            )
-            local movement = TweenService:Create(root, tweenInfo, {CFrame = destination})
-            farmMovementTween = movement
-            movement:Play()
-            local state = movement.Completed:Wait()
-            if farmMovementTween == movement then farmMovementTween = nil end
-            return farmMovementToken == token and state == Enum.PlaybackState.Completed
-        end
-
-        local function touchWinBlock(root, target)
+remove CFrame tween mover        local function touchWinBlock(root, target)
             if not root or not root.Parent or not target or not target.Parent then return end
             local character = root.Parent
 
-            -- Move into the actual trigger volume rather than hovering above it.
-            pcall(function()
-                root.CFrame = target.CFrame
-            end)
-
-            if type(firetouchinterest) == "function" then
+remove win touch teleport            if type(firetouchinterest) == "function" then
                 for _, part in ipairs(character:GetDescendants()) do
                     if part:IsA("BasePart") and part ~= target then
                         pcall(function()
