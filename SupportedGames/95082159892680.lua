@@ -221,7 +221,7 @@ function GameModule.Register(api)
 
         local farmEnabled = false
         local teleportEnabled = false
-        local speedMultiplier = 1
+        local speedMultiplier = 100
         local selectedWorld = nil
         local draggingSlider = false
         local speedConnection = nil
@@ -231,8 +231,8 @@ function GameModule.Register(api)
         local originalSpeeds = {}
 
         local function setSpeed(value)
-            speedMultiplier = math.clamp(value, 1, 10)
-            local alpha = (speedMultiplier - 1) / 9
+            speedMultiplier = math.clamp(value, 100, 500)
+            local alpha = (speedMultiplier - 100) / 400
             local info = TweenInfo.new(0.12, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             TweenService:Create(sliderFill, info, {
                 Size = UDim2.new(alpha, 0, 1, 0)
@@ -240,7 +240,7 @@ function GameModule.Register(api)
             TweenService:Create(sliderKnob, info, {
                 Position = UDim2.new(alpha, 0, 0.5, 0)
             }):Play()
-            speedValue.Text = string.format("%.1fx", speedMultiplier)
+            speedValue.Text = string.format("%.0fx", speedMultiplier)
         end
 
         local function updateWorldButton()
@@ -767,7 +767,7 @@ function GameModule.Register(api)
                 (input.Position.X - sliderTrack.AbsolutePosition.X) / sliderTrack.AbsoluteSize.X,
                 0, 1
             )
-            setSpeed(1 + alpha * 9)
+            setSpeed(100 + alpha * 400)
         end
 
         sliderTrack.InputBegan:Connect(function(input)
@@ -810,7 +810,7 @@ function GameModule.Register(api)
             end
         end)
 
-        setSpeed(1)
+        setSpeed(100)
         options.Visible = true
         options.Position = UDim2.fromOffset(14, 68)
         modeRow.Visible = true
