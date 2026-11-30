@@ -186,7 +186,7 @@ function GameModule.Register(api)
         }, options)
         corner(modeRow, 9)
 
-        makeLabel(modeRow, "AutoTeleportTitle", "AUTO TELEPORT",
+        makeLabel(modeRow, "AutoTeleportTitle", "AUTO ROUTE",
             UDim2.fromOffset(12, 0), UDim2.new(1, -75, 1, 0), 12, textColor, true)
 
         local autoTeleportTrack = make("Frame", {
@@ -910,7 +910,7 @@ remove win touch teleport            if type(firetouchinterest) == "function" th
                                 local targetPosition = target.Position + Vector3.new(0, target.Size.Y / 2 + 2.5, 0)
                                 local isStage3 = targetConfig.reward == 3
                                 local safePosition, nearbyBoss = getSafeApproach(targetPosition)
-                                local stagingPosition = safePosition + Vector3.new(0, 13, 0)
+                                local stagingPosition = safePosition
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
@@ -931,7 +931,7 @@ remove win touch teleport            if type(firetouchinterest) == "function" th
                                 elseif nearbyBoss then
                                     status.Text = "Avoiding " .. nearbyBoss .. "..."
                                 else
-                                    status.Text = (teleportEnabled and "Teleporting to " or "Moving to ")
+                                    status.Text = "Walking to " 
                                         .. "+" .. tostring(targetConfig.reward) .. " Win block..."
                                 end
 
