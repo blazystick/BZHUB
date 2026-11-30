@@ -1,4 +1,4 @@
--- BZHUB Automation module revision 44
+-- BZHUB Automation module revision 45
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -967,7 +967,7 @@ function GameModule.Register(api)
                                 local stagingCFrame = CFrame.new(stagingPosition, targetPosition)
                                 local landingCFrame = CFrame.new(targetPosition, targetPosition + root.CFrame.LookVector)
 
-                                local isStage2 = targetConfig.reward == 1 or targetConfig.reward == 3
+                                local isStage2 = targetConfig.reward == 3
                                 local stage2Route, stage2ExitGate
                                 if isStage2 then
                                     stage2Route, stage2ExitGate = getStage2GateRoute(root.Position, targetPosition)
