@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 52
+-- BZHUB GUI-only module revision 53
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -441,9 +441,9 @@ function GameModule.Register(api)
                     local diagonal = Vector3.new(leftForward.X, 0, leftForward.Z)
                     if diagonal.Magnitude < 0.001 then return false end
                     diagonal = diagonal.Unit
-                    local diagonalTarget = afterGate + diagonal * 30
-                    setInfo("STAGE 2", "Moving 30 studs diagonally deeper into Stage 2.", 0)
-                    if not moveToXZ(diagonalTarget.X, diagonalTarget.Z, before, "Stage 2 diagonal (30 studs)") then return false end
+                    local diagonalTarget = afterGate + diagonal * 100
+                    setInfo("STAGE 2", "Moving 100 studs diagonally deeper into Stage 2.", 0)
+                    if not moveToXZ(diagonalTarget.X, diagonalTarget.Z, before, "Stage 2 diagonal (100 studs)") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     local safeCF = safeGate.CFrame
