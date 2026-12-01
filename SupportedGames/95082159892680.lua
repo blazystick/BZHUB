@@ -519,10 +519,11 @@ function GameModule.Register(api)
                 end
 
                 local function stage3Route(before)
-                    local gatePos = stage3Gate.Position
-                    local approachZ = gatePos.Z - 3
-                    setInfo("STAGE 3", "Moving to 3 studs behind TransparentWallStage3 on the Z axis.", 0)
-                    if not moveToXZ(gatePos.X, approachZ, before, "Stage 3 gate approach") then return false end
+                    -- Fixed staging point immediately before the Stage 3 gate.
+                    -- The movement helper follows X/Z and preserves the character's current Y.
+                    local gateApproach = Vector3.new(24.8559475, 5.9927702, 526.6651)
+                    setInfo("STAGE 3", "Moving to the specified staging point before TransparentWallStage3.", 0)
+                    if not moveToXZ(gateApproach.X, gateApproach.Z, before, "Stage 3 gate approach") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     local pointA = Vector3.new(18.4403706, 6.57207966, 528.486938)
