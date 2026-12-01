@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 57
+-- BZHUB GUI-only module revision 58
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -587,8 +587,12 @@ function GameModule.Register(api)
                     end
 
                     if running() and wins.Value > before then
+                        status.Text = "Win received — waiting..."
+                        setInfo("WIN RECEIVED", "Win confirmed. Staying on the Win block for 1 second...", 100)
+                        task.wait(1)
+                        if not running() then break end
                         status.Text = "Win received — resetting..."
-                        setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
+                        setInfo("WIN RECEIVED", "1 second completed. Resetting character...", 100)
                         local humanoid = character:FindFirstChildOfClass("Humanoid")
                         if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
 
