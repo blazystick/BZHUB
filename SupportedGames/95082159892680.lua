@@ -587,8 +587,22 @@ function GameModule.Register(api)
                     end
 
                     if running() and wins.Value > before then
+                        -- A win can be registered while the previous MoveTo/velocity
+                        -- command is still active. Cancel both immediately so the
+                        -- character stays on the win block during the 1-second hold.
+                        local winCharacter = player.Character
+                        local winHumanoid = winCharacter and winCharacter:FindFirstChildOfClass("Humanoid")
+                        local winRoot = winCharacter and winCharacter:FindFirstChild("HumanoidRootPart")
+                        if winHumanoid and winRoot then
+                            winHumanoid:Move(Vector3.zero, false)
+                            winHumanoid:MoveTo(winRoot.Position)
+                            winHumanoid.WalkSpeed = 0
+                            winRoot.AssemblyLinearVelocity = Vector3.zero
+                            winRoot.AssemblyAngularVelocity = Vector3.zero
+                        end
+
                         status.Text = "Win received — waiting..."
-                        setInfo("WIN RECEIVED", "Win confirmed. Staying on the Win block for 1 second...", 100)
+                        setInfo("WIN RECEIVED", "Win confirmed. Movement stopped. Resetting in 1 second...", 100)
                         task.wait(1)
                         if not running() then break end
                         status.Text = "Win received — resetting..."
