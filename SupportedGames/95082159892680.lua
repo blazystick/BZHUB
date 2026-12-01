@@ -506,16 +506,16 @@ function GameModule.Register(api)
                     local pointA = Vector3.new(18.4403706, 6.57207966, 528.486938)
                     local pointB = Vector3.new(19.6395149, 74.4405289, 747.035706)
                     setInfo("STAGE 3", "Following the straight line between the two specified coordinates.", 0)
-                    if not moveToXZ(pointA.X, pointA.Z, before, "Stage 3 route point A", 45, true) then return false end
+                    if not moveToXZ(pointA.X, pointA.Z, before, "Stage 3 route point A", nil, true) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
-                    if not moveToXZ(pointB.X, pointB.Z, before, "Stage 3 route point B", 45, true) then return false end
+                    if not moveToXZ(pointB.X, pointB.Z, before, "Stage 3 route point B", nil, true) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     local treadmillRoot = workspace:WaitForChild("Treadmill")
                     local treadmill = treadmillRoot:GetChildren()[9]:GetChildren()[12]
                     local treadmillPos = positionOf(treadmill)
                     setInfo("GOING TO TREADMILL", "Moving to Treadmill:GetChildren()[9]:GetChildren()[12].", 0)
-                    if not moveToXZ(treadmillPos.X, treadmillPos.Z, before, "Stage 3 treadmill", 45, true) then return false end
+                    if not moveToXZ(treadmillPos.X, treadmillPos.Z, before, "Stage 3 treadmill", nil, true) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     setInfo("GOING TO +10 WIN", "Moving to Stage 4 WinBlock3.", 0)
