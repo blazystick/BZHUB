@@ -238,7 +238,7 @@ function GameModule.Register(api)
 
         local function showUnsupportedWarning()
             setInfo("STAGE NOT SUPPORTED",
-                "Only World 1 / Win: 1 is currently supported.", 0, "warning")
+                "World 1 / Win: 1 and World 1 / Win: 3 are currently supported.", 0, "warning")
             local thisSequence = infoSequence
             task.delay(5, function()
                 if infoSequence == thisSequence and infoGui and infoGui.Parent then
@@ -325,16 +325,21 @@ function GameModule.Register(api)
             task.spawn(function()
                 local wins = player:WaitForChild("leaderstats"):WaitForChild("Wins")
                 local spawnPart = workspace:WaitForChild("SpawnLocation")
-                local treadmillFolder = workspace:WaitForChild("Treadmill"):WaitForChild("Treadmill")
-                local treadmill = treadmillFolder:GetChildren()[5]
-                local winBlock = workspace:WaitForChild("Structure"):WaitForChild("Stage2"):WaitForChild("WinBlock1")
+                local structure = workspace:WaitForChild("Structure")
+                local stage2 = structure:WaitForChild("Stage2")
+                local isStage2Farm = selectedWorld == "[ World 1 ] Win: 3"
+                local stageGate = stage2:WaitForChild("TransparentWallStage2")
+                local keycap = workspace:WaitForChild("Keycaps"):GetChildren()[6474]
+                local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
+                local winBlock = isStage2Farm
+                    and structure:WaitForChild("Stage3"):WaitForChild("WinBlock2")
+                    or stage2:WaitForChild("WinBlock1")
 
                 local function positionOf(object)
                     if object:IsA("BasePart") then return object.Position end
                     return object:GetPivot().Position
                 end
 
-                local treadmillPos = positionOf(treadmill)
                 local winPos = positionOf(winBlock)
                 local spawnPos = spawnPart.Position
 
@@ -414,61 +419,97 @@ function GameModule.Register(api)
                     end
                     return false
                 end
+                local function stage2Route(before)
+                    local gateCF = stageGate.CFrame
+                    local gatePos = stageGate.Position
+                    local approach = gatePos - gateCF.LookVector * 3
+                    setInfo("STAGE 2", "Moving to 3 studs behind the Stage 2 gate.", 0)
+                    if not moveToXZ(approach.X, approach.Z, before, "Stage 2 gate approach") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    setInfo("STAGE 2", "Pausing for 0.30 seconds before crossing.", 100)
+                    task.wait(0.30)
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local afterGate = gatePos + gateCF.LookVector * 5
+                    setInfo("STAGE 2", "Crossing the gate and moving 5 studs forward.", 0)
+                    if not moveToXZ(afterGate.X, afterGate.Z, before, "through Stage 2 gate") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local capPos = positionOf(keycap)
+                    local leftForward = (-gateCF.RightVector + gateCF.LookVector)
+                    local diagonal = Vector3.new(leftForward.X, 0, leftForward.Z)
+                    if diagonal.Magnitude < 0.001 then return false end
+                    diagonal = diagonal.Unit
+                    local zDelta = capPos.Z - afterGate.Z
+                    if math.abs(diagonal.Z) < 0.001 then return false end
+                    if zDelta / diagonal.Z < 0 then diagonal = -diagonal end
+                    local distanceToKeycapZ = (capPos.Z - afterGate.Z) / diagonal.Z
+                    if distanceToKeycapZ < 0 then return false end
+                    local keycapZPoint = afterGate + diagonal * distanceToKeycapZ
+                    setInfo("STAGE 2", "Moving diagonally left into Stage 2; matching the keycap Z only.", 0)
+                    if not moveToXZ(keycapZPoint.X, capPos.Z, before, "Stage 2 left diagonal") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local safeCF = safeGate.CFrame
+                    local safeTarget = safeGate.Position + safeCF.LookVector * 5
+                    setInfo("STAGE 2", "Crossing diagonally toward the Safe Zone win entrance.", 0)
+                    if not moveToXZ(safeTarget.X, safeTarget.Z, before, "Safe Zone entrance") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    setInfo("GOING TO +3 WIN", "Moving to Stage 3 WinBlock2.", 0)
+                    local result = moveToXZ(winPos.X, winPos.Z, before, "+3 Win block")
+                    return result == "WIN" or wins.Value > before
+                end
+
                 while running() do
                     local character = getCharacter()
+                    local before = wins.Value
+                    local succeeded = false
 
-                    if not running() then break end
-                    status.Text = "Route: aligning Z..."
-                    setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the Z axis.", 0)
-
-                    -- First walk straight from spawn while keeping X fixed.
-                    moveToXZ(spawnPos.X, treadmillPos.Z, nil, "treadmill (Z alignment)")
-
-                    if not running() then break end
-                    status.Text = "Route: aligning X..."
-                    setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the X axis.", 0)
-
-                    -- Then keep Z fixed and align with the treadmill X.
-                    moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
-
-                    if not running() then break end
-
-                    while running() and player.Character == character do
-                        local before = wins.Value
-                        status.Text = "Route: going to +1 Win..."
-                        setInfo("GOING TO +1 WIN", "Moving from the treadmill to the WinBlock.", 0)
-
-                        local result = moveToXZ(winPos.X, winPos.Z, before, "+1 Win block")
-                        if result == "WIN" or wins.Value > before then
-                            status.Text = "Win received — resetting..."
-                            setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
-                            local humanoid = character:FindFirstChildOfClass("Humanoid")
-                            if humanoid then
-                                humanoid:ChangeState(Enum.HumanoidStateType.Dead)
-                            end
-                            break
+                    if isStage2Farm then
+                        status.Text = "Route: Stage 2..."
+                        succeeded = stage2Route(before)
+                    else
+                        local treadmillFolder = workspace:WaitForChild("Treadmill"):WaitForChild("Treadmill")
+                        local treadmill = treadmillFolder:GetChildren()[5]
+                        local treadmillPos = positionOf(treadmill)
+                        status.Text = "Route: aligning Z..."
+                        setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the Z axis.", 0)
+                        moveToXZ(spawnPos.X, treadmillPos.Z, nil, "treadmill (Z alignment)")
+                        if running() then
+                            status.Text = "Route: aligning X..."
+                            setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the X axis.", 0)
+                            moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
                         end
+                        if running() then
+                            status.Text = "Route: going to +1 Win..."
+                            setInfo("GOING TO +1 WIN", "Moving from the treadmill to the WinBlock.", 0)
+                            local result = moveToXZ(winPos.X, winPos.Z, before, "+1 Win block")
+                            succeeded = result == "WIN" or wins.Value > before
+                        end
+                    end
 
-                        -- Give the win counter a short final chance to replicate.
+                    if succeeded or wins.Value > before then
+                        status.Text = "Win received — resetting..."
+                        setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
+                        local humanoid = character:FindFirstChildOfClass("Humanoid")
+                        if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
+                    elseif running() then
                         local checkUntil = os.clock() + 0.25
                         while running() and os.clock() < checkUntil do
                             if wins.Value > before then break end
                             task.wait(0.05)
                         end
-
                         if wins.Value > before then
-                            status.Text = "Win received — resetting..."
+                            setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
                             local humanoid = character:FindFirstChildOfClass("Humanoid")
-                            if humanoid then
-                                humanoid:ChangeState(Enum.HumanoidStateType.Dead)
-                            end
-                            break
+                            if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
+                        elseif running() then
+                            status.Text = "Route failed — returning to SpawnLocation..."
+                            setInfo("ROUTE FAILED", "Returning to SpawnLocation to retry the route.", 0)
+                            moveToXZ(spawnPos.X, spawnPos.Z, nil, "SpawnLocation")
                         end
-
-                        if not running() then break end
-                        status.Text = "Win not received — returning to treadmill..."
-                        setInfo("WIN NOT RECEIVED", "Returning to the treadmill to retry.", 0)
-                        moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
                     end
 
                     if running() then
@@ -790,7 +831,7 @@ function GameModule.Register(api)
                     showWorldWarning()
                     return
                 end
-                if selectedWorld ~= "[ World 1 ] Win: 1" then
+                if selectedWorld ~= "[ World 1 ] Win: 1" and selectedWorld ~= "[ World 1 ] Win: 3" then
                     farmEnabled = false
                     mainState.Text = "OFF"
                     mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
@@ -802,7 +843,7 @@ function GameModule.Register(api)
                     return
                 end
                 clearInfoWindow()
-                setInfo("AUTO FARM STARTED", "Initializing the +1 Win route...", 0)
+                setInfo("AUTO FARM STARTED", selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route...", 0)
                 status.Text = "Starting +1 Win route..."
                 startFarm()
             else
