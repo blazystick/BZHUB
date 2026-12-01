@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 53
+-- BZHUB GUI-only module revision 54
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -435,21 +435,25 @@ function GameModule.Register(api)
                     if not moveToXZ(afterGate.X, afterGate.Z, before, "through Stage 2 gate") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    -- Reverse the previous diagonal: it was sending the character
-                    -- back toward Stage 1 instead of deeper into Stage 2.
+                    -- Split the horizontal distance from just beyond the Stage 2 gate
+                    -- to the Safe Zone entrance into two equal diagonal legs.
+                    local safeCF = safeGate.CFrame
+                    local safeTarget = safeGate.Position + safeCF.LookVector * 5
+                    local firstLegTarget = afterGate:Lerp(safeTarget, 0.5)
+
                     local leftForward = (gateCF.RightVector - gateCF.LookVector)
                     local diagonal = Vector3.new(leftForward.X, 0, leftForward.Z)
                     if diagonal.Magnitude < 0.001 then return false end
                     diagonal = diagonal.Unit
-                    local diagonalTarget = afterGate + diagonal * 100
-                    setInfo("STAGE 2", "Moving 100 studs diagonally deeper into Stage 2.", 0)
-                    if not moveToXZ(diagonalTarget.X, diagonalTarget.Z, before, "Stage 2 diagonal (100 studs)") then return false end
+
+                    local totalDistance = (Vector2.new(safeTarget.X, safeTarget.Z) - Vector2.new(afterGate.X, afterGate.Z)).Magnitude
+                    local halfDistance = totalDistance / 2
+                    setInfo("STAGE 2", string.format("First diagonal: %.1f of %.1f studs.", halfDistance, totalDistance), 0)
+                    if not moveToXZ(firstLegTarget.X, firstLegTarget.Z, before, "first half diagonal") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    local safeCF = safeGate.CFrame
-                    local safeTarget = safeGate.Position + safeCF.LookVector * 5
-                    setInfo("STAGE 2", "Crossing diagonally toward the Safe Zone win entrance.", 0)
-                    if not moveToXZ(safeTarget.X, safeTarget.Z, before, "Safe Zone entrance") then return false end
+                    setInfo("STAGE 2", string.format("Second diagonal: remaining %.1f studs to the Safe Zone entrance.", halfDistance), 50)
+                    if not moveToXZ(safeTarget.X, safeTarget.Z, before, "second half diagonal / Safe Zone") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     setInfo("GOING TO +3 WIN", "Moving to Stage 3 WinBlock2.", 0)
