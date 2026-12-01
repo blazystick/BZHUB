@@ -422,7 +422,26 @@ function GameModule.Register(api)
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
                             hardStop(humanoid, root)
-                            setInfo("ARRIVED", "Reached " .. targetLabel .. ".", 100)
+                            setInfo("ARRIVED", "Reached " .. targetLabel .. ". Holding for at least 1 second to confirm the win...", 100)
+
+                            -- Stay on every win block for a full second so the
+                            -- server has time to replicate the win counter.
+                            if oldWins and string.find(string.lower(targetLabel), "win", 1, true) then
+                                local confirmUntil = os.clock() + 1
+                                while running() and os.clock() < confirmUntil do
+                                    if wins.Value > oldWins then
+                                        return "WIN"
+                                    end
+                                    root.AssemblyLinearVelocity = Vector3.zero
+                                    root.AssemblyAngularVelocity = Vector3.zero
+                                    humanoid:Move(Vector3.zero, false)
+                                    humanoid:MoveTo(root.Position)
+                                    RunService.Heartbeat:Wait()
+                                end
+                                if wins.Value > oldWins then
+                                    return "WIN"
+                                end
+                            end
                             return true
                         end
 
@@ -601,12 +620,9 @@ function GameModule.Register(api)
                             winRoot.AssemblyAngularVelocity = Vector3.zero
                         end
 
-                        status.Text = "Win received — waiting..."
-                        setInfo("WIN RECEIVED", "Win confirmed. Movement stopped. Resetting in 1 second...", 100)
-                        task.wait(1)
-                        if not running() then break end
                         status.Text = "Win received — resetting..."
-                        setInfo("WIN RECEIVED", "1 second completed. Resetting character...", 100)
+                        setInfo("WIN RECEIVED", "Win confirmed after the 1-second WinBlock hold. Resetting character...", 100)
+                        if not running() then break end
                         local humanoid = character:FindFirstChildOfClass("Humanoid")
                         if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
 
