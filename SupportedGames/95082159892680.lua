@@ -487,56 +487,57 @@ function GameModule.Register(api)
                 while running() do
                     local character = getCharacter()
                     local before = wins.Value
-                    local succeeded = false
 
-                    if isStage2Farm then
-                        status.Text = "Route: Stage 2..."
-                        succeeded = stage2Route(before)
-                    else
-                        local treadmillFolder = workspace:WaitForChild("Treadmill"):WaitForChild("Treadmill")
-                        local treadmill = treadmillFolder:GetChildren()[5]
-                        local treadmillPos = positionOf(treadmill)
-                        status.Text = "Route: aligning Z..."
-                        setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the Z axis.", 0)
-                        moveToXZ(spawnPos.X, treadmillPos.Z, nil, "treadmill (Z alignment)")
-                        if running() then
-                            status.Text = "Route: aligning X..."
-                            setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the X axis.", 0)
-                            moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
+                    -- Keep retrying on the same character until the server
+                    -- confirms a new win. A route completion alone is not success.
+                    while running() and wins.Value <= before do
+                        local succeeded = false
+
+                        if isStage2Farm then
+                            status.Text = "Route: Stage 2..."
+                            succeeded = stage2Route(before)
+                        else
+                            local treadmillFolder = workspace:WaitForChild("Treadmill"):WaitForChild("Treadmill")
+                            local treadmill = treadmillFolder:GetChildren()[5]
+                            local treadmillPos = positionOf(treadmill)
+                            status.Text = "Route: aligning Z..."
+                            setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the Z axis.", 0)
+                            moveToXZ(spawnPos.X, treadmillPos.Z, nil, "treadmill (Z alignment)")
+                            if running() then
+                                status.Text = "Route: aligning X..."
+                                setInfo("GOING TO TREADMILL", "Aligning with the treadmill on the X axis.", 0)
+                                moveToXZ(treadmillPos.X, treadmillPos.Z, nil, "treadmill")
+                            end
+                            if running() then
+                                status.Text = "Route: going to +1 Win..."
+                                setInfo("GOING TO +1 WIN", "Moving from the treadmill to the WinBlock.", 0)
+                                local result = moveToXZ(winPos.X, winPos.Z, before, "+1 Win block")
+                                succeeded = result == "WIN" or wins.Value > before
+                            end
                         end
+
+                        if wins.Value > before then
+                            break
+                        end
+
                         if running() then
-                            status.Text = "Route: going to +1 Win..."
-                            setInfo("GOING TO +1 WIN", "Moving from the treadmill to the WinBlock.", 0)
-                            local result = moveToXZ(winPos.X, winPos.Z, before, "+1 Win block")
-                            succeeded = result == "WIN" or wins.Value > before
+                            status.Text = "Win not received — retrying..."
+                            setInfo("WIN NOT RECEIVED", "Returning to spawn, then retrying until the win is confirmed.", 0)
+                            moveToXZ(spawnPos.X, spawnPos.Z, nil, "SpawnLocation")
+                            if running() and wins.Value <= before then
+                                -- Give the game's win cooldown a moment to expire.
+                                task.wait(1)
+                            end
                         end
                     end
 
-                    if succeeded or wins.Value > before then
+                    if running() and wins.Value > before then
                         status.Text = "Win received — resetting..."
                         setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
                         local humanoid = character:FindFirstChildOfClass("Humanoid")
                         if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
-                    elseif running() then
-                        local checkUntil = os.clock() + 0.25
-                        while running() and os.clock() < checkUntil do
-                            if wins.Value > before then break end
-                            task.wait(0.05)
-                        end
-                        if wins.Value > before then
-                            setInfo("WIN RECEIVED", "Win confirmed. Resetting character...", 100)
-                            local humanoid = character:FindFirstChildOfClass("Humanoid")
-                            if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Dead) end
-                        elseif running() then
-                            status.Text = "Route failed — returning to SpawnLocation..."
-                            setInfo("ROUTE FAILED", "Returning to SpawnLocation to retry the route.", 0)
-                            moveToXZ(spawnPos.X, spawnPos.Z, nil, "SpawnLocation")
-                        end
-                    end
 
-                    if running() then
-                        setInfo("WAITING FOR RESPAWN", "Preparing the next farming cycle...", 100)
-                        task.wait(0.2)
+                        setInfo("WAITING FOR RESPAWN", "Win secured. Preparing the next farming cycle...", 100)
                         if player.Character == character then
                             player.CharacterAdded:Wait()
                         end
