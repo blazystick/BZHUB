@@ -345,6 +345,7 @@ function GameModule.Register(api)
 
                 local winPos = positionOf(winBlock)
                 local spawnPos = spawnPart.Position
+                local winBlockReached = false
 
                 local function getCharacter()
                     local character = player.Character or player.CharacterAdded:Wait()
@@ -422,13 +423,14 @@ function GameModule.Register(api)
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
                             hardStop(humanoid, root)
-                            setInfo("ARRIVED", "Reached " .. targetLabel .. ". Holding for at least 1 second to confirm the win...", 100)
+                            setInfo("ARRIVED", "WinBlock reached. Movement is locked until reset.", 100)
 
-                            -- Stay on every win block for a full second so the
-                            -- server has time to replicate the win counter.
+                            -- Once the character reaches a WinBlock, never issue
+                            -- another movement command before the character resets.
                             if oldWins and string.find(string.lower(targetLabel), "win", 1, true) then
+                                winBlockReached = true
                                 local confirmUntil = os.clock() + 1
-                                while running() and os.clock() < confirmUntil do
+                                while running() do
                                     if wins.Value > oldWins then
                                         return "WIN"
                                     end
@@ -436,11 +438,12 @@ function GameModule.Register(api)
                                     root.AssemblyAngularVelocity = Vector3.zero
                                     humanoid:Move(Vector3.zero, false)
                                     humanoid:MoveTo(root.Position)
+                                    if os.clock() >= confirmUntil then
+                                        return "WINBLOCK_LOCKED"
+                                    end
                                     RunService.Heartbeat:Wait()
                                 end
-                                if wins.Value > oldWins then
-                                    return "WIN"
-                                end
+                                return false
                             end
                             return true
                         end
@@ -582,6 +585,17 @@ function GameModule.Register(api)
                         end
 
                         if wins.Value > before then
+                            break
+                        end
+
+                        if running() and winBlockReached then
+                            status.Text = "Win not confirmed — resetting in place..."
+                            setInfo("WINBLOCK LOCKED", "Movement remains disabled. Resetting without walking back...", 100)
+                            local lockedHumanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+                            if lockedHumanoid then lockedHumanoid:ChangeState(Enum.HumanoidStateType.Dead) end
+                            if player.Character == character then player.CharacterAdded:Wait() end
+                            winBlockReached = false
+                            if running() then task.wait(2) end
                             break
                         end
 
