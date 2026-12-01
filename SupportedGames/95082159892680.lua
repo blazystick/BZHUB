@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 55
+-- BZHUB GUI-only module revision 56
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -398,6 +398,20 @@ function GameModule.Register(api)
                         end
                         maxSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
                         humanoid.WalkSpeed = maxSpeed
+
+                        -- Bypass gradual humanoid acceleration: apply full horizontal
+                        -- velocity toward the current waypoint immediately.
+                        if distance > 0.001 then
+                            local direction = Vector3.new(dx / distance, 0, dz / distance)
+                            humanoid:Move(direction, false)
+                            local velocity = root.AssemblyLinearVelocity
+                            root.AssemblyLinearVelocity = Vector3.new(
+                                direction.X * maxSpeed,
+                                velocity.Y,
+                                direction.Z * maxSpeed
+                            )
+                        end
+
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
                             hardStop(humanoid, root)
