@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 56
+-- BZHUB GUI-only module revision 57
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -540,6 +540,10 @@ function GameModule.Register(api)
                         setInfo("WAITING FOR RESPAWN", "Win secured. Preparing the next farming cycle...", 100)
                         if player.Character == character then
                             player.CharacterAdded:Wait()
+                        end
+                        if running() then
+                            setInfo("RESPAWN COOLDOWN", "Waiting 2 seconds after respawn before the next route.", 100)
+                            task.wait(2)
                         end
                     end
                 end
