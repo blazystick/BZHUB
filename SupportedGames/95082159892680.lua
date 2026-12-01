@@ -287,6 +287,7 @@ function GameModule.Register(api)
         -- Auto Farm Wins route
         local farmEnabled = false
         local speedBoost = 60
+        local stage3SpeedMode = false
         local cachedHumanoid = nil
         local baseWalkSpeed = nil
         local selectedWorld = nil
@@ -298,6 +299,7 @@ function GameModule.Register(api)
 
         local function stopFarm()
             farmSession += 1
+            stage3SpeedMode = false
 
             -- Cancel the current movement immediately when the GUI is switched OFF.
             local character = player.Character
@@ -403,7 +405,7 @@ function GameModule.Register(api)
                             cachedHumanoid = humanoid
                             baseWalkSpeed = humanoid.WalkSpeed
                         end
-                        maxSpeed = (baseWalkSpeed or humanoid.WalkSpeed) + speedBoost
+                        maxSpeed = stage3SpeedMode and 140 or ((baseWalkSpeed or humanoid.WalkSpeed) + speedBoost)
                         if speedCap then maxSpeed = math.min(maxSpeed, speedCap) end
                         humanoid.WalkSpeed = maxSpeed
 
@@ -560,7 +562,9 @@ function GameModule.Register(api)
                             status.Text = "Route: Stage 2 then +10..."
                             succeeded = stage2Route(before, true)
                             if running() and wins.Value <= before and succeeded then
+                                stage3SpeedMode = true
                                 succeeded = stage3Route(before)
+                                stage3SpeedMode = false
                             end
                         elseif isStage2Farm then
                             status.Text = "Route: Stage 2..."
