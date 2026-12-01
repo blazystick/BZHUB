@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 50
+-- BZHUB GUI-only module revision 51
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -329,7 +329,6 @@ function GameModule.Register(api)
                 local stage2 = structure:WaitForChild("Stage2")
                 local isStage2Farm = selectedWorld == "[ World 1 ] Win: 3"
                 local stageGate = stage2:WaitForChild("TransparentWallStage2")
-                local keycap = workspace:WaitForChild("Keycaps"):GetChildren()[6474]
                 local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
                 local winBlock = isStage2Farm
                     and structure:WaitForChild("Stage3"):WaitForChild("WinBlock2")
@@ -436,19 +435,13 @@ function GameModule.Register(api)
                     if not moveToXZ(afterGate.X, afterGate.Z, before, "through Stage 2 gate") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    local capPos = positionOf(keycap)
                     local leftForward = (-gateCF.RightVector + gateCF.LookVector)
                     local diagonal = Vector3.new(leftForward.X, 0, leftForward.Z)
                     if diagonal.Magnitude < 0.001 then return false end
                     diagonal = diagonal.Unit
-                    local zDelta = capPos.Z - afterGate.Z
-                    if math.abs(diagonal.Z) < 0.001 then return false end
-                    if zDelta / diagonal.Z < 0 then diagonal = -diagonal end
-                    local distanceToKeycapZ = (capPos.Z - afterGate.Z) / diagonal.Z
-                    if distanceToKeycapZ < 0 then return false end
-                    local keycapZPoint = afterGate + diagonal * distanceToKeycapZ
-                    setInfo("STAGE 2", "Moving diagonally left into Stage 2; matching the keycap Z only.", 0)
-                    if not moveToXZ(keycapZPoint.X, capPos.Z, before, "Stage 2 left diagonal") then return false end
+                    local diagonalTarget = afterGate + diagonal * 30
+                    setInfo("STAGE 2", "Moving 30 studs diagonally left into Stage 2.", 0)
+                    if not moveToXZ(diagonalTarget.X, diagonalTarget.Z, before, "Stage 2 left diagonal (30 studs)") then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     local safeCF = safeGate.CFrame
