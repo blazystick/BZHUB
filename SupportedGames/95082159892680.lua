@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 69
+-- BZHUB GUI-only module revision 70
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -362,7 +362,7 @@ function GameModule.Register(api)
                     return character, humanoid, root
                 end
 
-                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart, infiniteJump)
+                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart, infiniteJump, minimumSpeed)
                     local started = os.clock()
                     local didJump = false
                     local nextInfiniteJumpAt = 0
@@ -416,6 +416,7 @@ function GameModule.Register(api)
                         end
                         maxSpeed = stage3SpeedMode and 140 or ((baseWalkSpeed or humanoid.WalkSpeed) + speedBoost)
                         if speedCap then maxSpeed = math.min(maxSpeed, speedCap) end
+                        if minimumSpeed then maxSpeed = math.max(maxSpeed, minimumSpeed) end
                         humanoid.WalkSpeed = maxSpeed
                         if jumpAtStart and not didJump then
                             -- Start the jump immediately at the requested launch point.
@@ -649,7 +650,7 @@ function GameModule.Register(api)
 
                     local bridgePoint = Vector3.new(1.50269365, 74.9521561, 1374.12476)
                     setInfo("BRIDGE", string.format("Timer %.2f — sprinting to the bridge waypoint.", timerValue), 25)
-                    if not moveToXZ(bridgePoint.X, bridgePoint.Z, before, "Stage 5 bridge waypoint", nil, false) then return false end
+                    if not moveToXZ(bridgePoint.X, bridgePoint.Z, before, "Stage 5 bridge waypoint", nil, false, false, false, false, 700) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
                     local stage6Gate = workspace:WaitForChild("Zones"):WaitForChild("Stages"):WaitForChild("6")
