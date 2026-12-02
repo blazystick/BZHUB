@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 60
+-- BZHUB GUI-only module revision 61
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -413,9 +413,26 @@ function GameModule.Register(api)
                         if speedCap then maxSpeed = math.min(maxSpeed, speedCap) end
                         humanoid.WalkSpeed = maxSpeed
                         if jumpAtStart and not didJump then
-                            humanoid.Jump = true
-                            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                            didJump = true
+                            -- Never issue another jump while airborne. Wait for a real
+                            -- landing first, with a short timeout to avoid hanging.
+                            local landDeadline = os.clock() + 1.8
+                            while running() and humanoid.Parent and root.Parent
+                                and humanoid.FloorMaterial == Enum.Material.Air
+                                and os.clock() < landDeadline do
+                                RunService.Heartbeat:Wait()
+                            end
+
+                            if humanoid.FloorMaterial ~= Enum.Material.Air then
+                                -- Lower the jump arc so the character does not hit
+                                -- the wall above the Stage 4 gate.
+                                if humanoid.UseJumpPower then
+                                    humanoid.JumpPower = math.min(humanoid.JumpPower, 35)
+                                else
+                                    humanoid.JumpHeight = math.min(humanoid.JumpHeight, 5)
+                                end
+                                humanoid.Jump = true
+                                didJump = true
+                            end
                         end
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
