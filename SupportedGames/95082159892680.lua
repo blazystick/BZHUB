@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 58
+-- BZHUB GUI-only module revision 59
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -238,7 +238,7 @@ function GameModule.Register(api)
 
         local function showUnsupportedWarning()
             setInfo("STAGE NOT SUPPORTED",
-                "World 1 / Win: 1, Win: 3 and Win: 10 are currently supported.", 0, "warning")
+                "World 1 / Win: 1, Win: 3, Win: 10 and Win: 20 are currently supported.", 0, "warning")
             local thisSequence = infoSequence
             task.delay(5, function()
                 if infoSequence == thisSequence and infoGui and infoGui.Parent then
@@ -330,7 +330,7 @@ function GameModule.Register(api)
                 local structure = workspace:WaitForChild("Structure")
                 local stage2 = structure:WaitForChild("Stage2")
                 local isStage2Farm = selectedWorld == "[ World 1 ] Win: 3"
-                local isStage3Farm = selectedWorld == "[ World 1 ] Win: 10"
+                local isStage3Farm = selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20"
                 local stageGate = stage2:WaitForChild("TransparentWallStage2")
                 local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
                 local stage3Gate = isStage3Farm and structure:WaitForChild("Stage3"):WaitForChild("TransparentWallStage3") or nil
@@ -585,7 +585,7 @@ function GameModule.Register(api)
                     end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    setInfo("GOING TO +10 WIN", "Moving to Stage 5 WinBlock4.", 95)
+                    setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4.", 95)
                     local result = moveToXZ(winPos.X, winPos.Z, before, "+10 Win block")
                     return result == "WIN" or wins.Value > before
                 end
@@ -601,7 +601,7 @@ function GameModule.Register(api)
                         local succeeded = false
 
                         if isStage3Farm then
-                            status.Text = "Route: Stage 2 then +10..."
+                            status.Text = "Route: Stage 2 then +20..."
                             succeeded = stage2Route(before, true)
                             if running() and wins.Value <= before and succeeded then
                                 stage3SpeedMode = true
@@ -1008,7 +1008,7 @@ function GameModule.Register(api)
                     showWorldWarning()
                     return
                 end
-                if selectedWorld ~= "[ World 1 ] Win: 1" and selectedWorld ~= "[ World 1 ] Win: 3" and selectedWorld ~= "[ World 1 ] Win: 10" then
+                if selectedWorld ~= "[ World 1 ] Win: 1" and selectedWorld ~= "[ World 1 ] Win: 3" and selectedWorld ~= "[ World 1 ] Win: 10" and selectedWorld ~= "[ World 1 ] Win: 20" then
                     farmEnabled = false
                     mainState.Text = "OFF"
                     mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
@@ -1020,8 +1020,8 @@ function GameModule.Register(api)
                     return
                 end
                 clearInfoWindow()
-                setInfo("AUTO FARM STARTED", selectedWorld == "[ World 1 ] Win: 10" and "Initializing the Stage 2 → Stage 3 +10 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
-                status.Text = selectedWorld == "[ World 1 ] Win: 10" and "Starting +10 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route...")
+                setInfo("AUTO FARM STARTED", (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Initializing the Stage 2 → Stage 4 +20 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
+                status.Text = (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Starting +20 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route...")
                 startFarm()
             else
                 stopFarm()
