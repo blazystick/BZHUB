@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 68
+-- BZHUB GUI-only module revision 69
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -238,7 +238,7 @@ function GameModule.Register(api)
 
         local function showUnsupportedWarning()
             setInfo("STAGE NOT SUPPORTED",
-                "World 1 / Win: 1, Win: 3, Win: 10 and Win: 20 are currently supported.", 0, "warning")
+                "World 1 / Win: 1, 3, 10, 20 and 50 are currently supported.", 0, "warning")
             local thisSequence = infoSequence
             task.delay(5, function()
                 if infoSequence == thisSequence and infoGui and infoGui.Parent then
@@ -330,13 +330,16 @@ function GameModule.Register(api)
                 local structure = workspace:WaitForChild("Structure")
                 local stage2 = structure:WaitForChild("Stage2")
                 local isStage2Farm = selectedWorld == "[ World 1 ] Win: 3"
-                local isStage3Farm = selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20"
-                local isStage4Farm = selectedWorld == "[ World 1 ] Win: 20"
+                local isStage5Farm = selectedWorld == "[ World 1 ] Win: 50"
+                local isStage3Farm = selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20" or isStage5Farm
+                local isStage4Farm = selectedWorld == "[ World 1 ] Win: 20" or isStage5Farm
                 local stageGate = stage2:WaitForChild("TransparentWallStage2")
                 local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
                 local stage3Gate = isStage3Farm and structure:WaitForChild("Stage3"):WaitForChild("TransparentWallStage3") or nil
-                local winBlock = isStage4Farm
-                    and structure:WaitForChild("Stage5"):WaitForChild("WinBlock4")
+                local winBlock = isStage5Farm
+                    and structure:WaitForChild("Stage6"):WaitForChild("WinBlock5")
+                    or (isStage4Farm
+                    and structure:WaitForChild("Stage5"):WaitForChild("WinBlock4"))
                     or (isStage3Farm
                         and structure:WaitForChild("Stage4"):WaitForChild("WinBlock3")
                         or (isStage2Farm
@@ -612,8 +615,62 @@ function GameModule.Register(api)
                     end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4 (without touching +10).", 95)
-                    local result = moveToXZ(winPos.X, winPos.Z, before, "+20 Win block")
+                    if not isStage5Farm then
+                        setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4 (without touching +10).", 95)
+                        local result = moveToXZ(winPos.X, winPos.Z, before, "+20 Win block")
+                        return result == "WIN" or wins.Value > before
+                    end
+
+                    -- +50: pass Stage 5, wait for the bridge timer window,
+                    -- cross to the supplied waypoint, then enter Stage 6.
+                    local stage5Gate = structure:WaitForChild("Stage5"):WaitForChild("TransparentWallStage5")
+                    local gateCF = stage5Gate.CFrame
+                    local gatePos = stage5Gate.Position
+                    local gateApproach = gatePos - gateCF.LookVector * 3
+                    setInfo("STAGE 5", "Approaching TransparentWallStage5.", 0)
+                    if not moveToXZ(gateApproach.X, gateApproach.Z, before, "Stage 5 gate approach") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local gateExit = gatePos + gateCF.LookVector * 5
+                    setInfo("STAGE 5", "Crossing TransparentWallStage5.", 10)
+                    if not moveToXZ(gateExit.X, gateExit.Z, before, "through Stage 5 gate") then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local timerPart = workspace:WaitForChild("Keycaps"):WaitForChild("Bridge"):WaitForChild("Bridge1"):WaitForChild("Timer")
+                    local timerLabel = timerPart:WaitForChild("StageGui"):WaitForChild("Timer")
+                    local timerValue = tonumber(string.match(timerLabel.Text, "%d+%.?%d*")) or 0
+                    setInfo("BRIDGE TIMER", string.format("Timer: %.2f — waiting until it is above 0.50.", timerValue), 15)
+                    while running() and wins.Value <= before do
+                        timerValue = tonumber(string.match(timerLabel.Text, "%d+%.?%d*")) or 0
+                        if timerValue > 0.50 then break end
+                        RunService.Heartbeat:Wait()
+                    end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local bridgePoint = Vector3.new(1.50269365, 74.9521561, 1374.12476)
+                    setInfo("BRIDGE", string.format("Timer %.2f — sprinting to the bridge waypoint.", timerValue), 25)
+                    if not moveToXZ(bridgePoint.X, bridgePoint.Z, before, "Stage 5 bridge waypoint", nil, false) then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    local stage6Gate = workspace:WaitForChild("Zones"):WaitForChild("Stages"):WaitForChild("6")
+                    if stage6Gate:IsA("BasePart") then
+                        local stage6CF = stage6Gate.CFrame
+                        local stage6Approach = stage6Gate.Position - stage6CF.LookVector * 3
+                        setInfo("STAGE 6", "Approaching the Stage 6 gate.", 55)
+                        if not moveToXZ(stage6Approach.X, stage6Approach.Z, before, "Stage 6 gate approach") then return false end
+                        if not running() or wins.Value > before then return wins.Value > before end
+                        local stage6Exit = stage6Gate.Position + stage6CF.LookVector * 5
+                        setInfo("STAGE 6", "Crossing into Stage 6.", 70)
+                        if not moveToXZ(stage6Exit.X, stage6Exit.Z, before, "through Stage 6 gate") then return false end
+                    else
+                        local stage6Pos = positionOf(stage6Gate)
+                        setInfo("STAGE 6", "Moving through the Stage 6 zone.", 70)
+                        if not moveToXZ(stage6Pos.X, stage6Pos.Z, before, "Stage 6 zone") then return false end
+                    end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    setInfo("GOING TO +50 WIN", "Moving to Stage 6 WinBlock5.", 90)
+                    local result = moveToXZ(winPos.X, winPos.Z, before, "+50 Win block")
                     return result == "WIN" or wins.Value > before
                 end
 
@@ -628,7 +685,7 @@ function GameModule.Register(api)
                         local succeeded = false
 
                         if isStage3Farm then
-                            status.Text = isStage4Farm and "Route: Stage 2 then Stage 4 +20..." or "Route: Stage 2 then +10..."
+                            status.Text = isStage5Farm and "Route: Stage 2 through Stage 6 +50..." or (isStage4Farm and "Route: Stage 2 then Stage 4 +20..." or "Route: Stage 2 then +10...")
                             succeeded = stage2Route(before, true)
                             if running() and wins.Value <= before and succeeded then
                                 stage3SpeedMode = true
@@ -674,7 +731,7 @@ function GameModule.Register(api)
                         end
 
                         if running() and isStage3Farm and wins.Value <= before then
-                            local expectedWin = isStage4Farm and "+20" or "+10"
+                            local expectedWin = isStage5Farm and "+50" or (isStage4Farm and "+20" or "+10")
                             status.Text = expectedWin .. " not received — resetting..."
                             setInfo("WIN NOT RECEIVED", expectedWin .. " Win was not confirmed. Resetting and retrying the full route.", 0)
                             retryAfterReset = true
@@ -1036,7 +1093,7 @@ function GameModule.Register(api)
                     showWorldWarning()
                     return
                 end
-                if selectedWorld ~= "[ World 1 ] Win: 1" and selectedWorld ~= "[ World 1 ] Win: 3" and selectedWorld ~= "[ World 1 ] Win: 10" and selectedWorld ~= "[ World 1 ] Win: 20" then
+                if selectedWorld ~= "[ World 1 ] Win: 1" and selectedWorld ~= "[ World 1 ] Win: 3" and selectedWorld ~= "[ World 1 ] Win: 10" and selectedWorld ~= "[ World 1 ] Win: 20" and selectedWorld ~= "[ World 1 ] Win: 50" then
                     farmEnabled = false
                     mainState.Text = "OFF"
                     mainState.BackgroundColor3 = Color3.fromRGB(65, 70, 80)
@@ -1048,8 +1105,8 @@ function GameModule.Register(api)
                     return
                 end
                 clearInfoWindow()
-                setInfo("AUTO FARM STARTED", (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Initializing the " .. (selectedWorld == "[ World 1 ] Win: 20" and "Stage 2 → Stage 4 +20 Win route..." or "Stage 2 → +10 Win route...") or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
-                status.Text = (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and (selectedWorld == "[ World 1 ] Win: 20" and "Starting +20 Win route..." or "Starting +10 Win route...") or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route...")
+                setInfo("AUTO FARM STARTED", (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20" or selectedWorld == "[ World 1 ] Win: 50") and "Initializing the " .. (selectedWorld == "[ World 1 ] Win: 50" and "Stage 2 → Stage 6 +50 Win route..." or (selectedWorld == "[ World 1 ] Win: 20" and "Stage 2 → Stage 4 +20 Win route..." or "Stage 2 → +10 Win route...")) or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
+                status.Text = (selectedWorld == "[ World 1 ] Win: 50") and "Starting +50 Win route..." or ((selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and (selectedWorld == "[ World 1 ] Win: 20" and "Starting +20 Win route..." or "Starting +10 Win route...") or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route..."))
                 startFarm()
             else
                 stopFarm()
