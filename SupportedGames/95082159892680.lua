@@ -335,7 +335,7 @@ function GameModule.Register(api)
                 local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
                 local stage3Gate = isStage3Farm and structure:WaitForChild("Stage3"):WaitForChild("TransparentWallStage3") or nil
                 local winBlock = isStage3Farm
-                    and structure:WaitForChild("Stage4"):WaitForChild("WinBlock3")
+                    and structure:WaitForChild("Stage5"):WaitForChild("WinBlock4")
                     or (isStage2Farm
                         and structure:WaitForChild("Stage3"):WaitForChild("WinBlock2")
                         or stage2:WaitForChild("WinBlock1"))
@@ -356,8 +356,9 @@ function GameModule.Register(api)
                     return character, humanoid, root
                 end
 
-                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap)
+                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart)
                     local started = os.clock()
+                    local didJump = false
                     local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                     local initialDistance = startRoot and (Vector2.new(targetX, targetZ) - Vector2.new(startRoot.Position.X, startRoot.Position.Z)).Magnitude or 0
                     targetLabel = targetLabel or "destination"
@@ -408,6 +409,11 @@ function GameModule.Register(api)
                         maxSpeed = stage3SpeedMode and 140 or ((baseWalkSpeed or humanoid.WalkSpeed) + speedBoost)
                         if speedCap then maxSpeed = math.min(maxSpeed, speedCap) end
                         humanoid.WalkSpeed = maxSpeed
+                        if jumpAtStart and not didJump then
+                            humanoid.Jump = true
+                            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                            didJump = true
+                        end
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
                         -- velocity toward the current waypoint immediately.
@@ -424,6 +430,7 @@ function GameModule.Register(api)
 
                         local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
+                            if continuous then return true end
                             hardStop(humanoid, root)
                             setInfo("ARRIVED", "WinBlock reached. Movement is locked until reset.", 100)
 
@@ -539,11 +546,46 @@ function GameModule.Register(api)
                     local treadmillRoot = workspace:WaitForChild("Treadmill")
                     local treadmill = treadmillRoot:GetChildren()[9]:GetChildren()[12]
                     local treadmillPos = positionOf(treadmill)
-                    setInfo("GOING TO TREADMILL", "Moving to Treadmill:GetChildren()[9]:GetChildren()[12].", 0)
+                    setInfo("GOING TO TREADMILL", "Moving to the Stage 3 treadmill.", 0)
                     if not moveToXZ(treadmillPos.X, treadmillPos.Z, before, "Stage 3 treadmill", nil, true) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    setInfo("GOING TO +10 WIN", "Moving to Stage 4 WinBlock3.", 0)
+                    -- Stage 4 begins at the existing Stage 4 WinBlock3 safe area.
+                    local stage4 = structure:WaitForChild("Stage4")
+                    local stage4Start = positionOf(stage4:WaitForChild("WinBlock3"))
+                    setInfo("STAGE 4", "Entering the Stage 4 keycap course.", 0)
+                    if not moveToXZ(stage4Start.X, stage4Start.Z, before, "Stage 4 start", nil, true, true, false) then return false end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    -- Ordered keycap centers supplied by the user (not Explorer order).
+                    local keycapPoints = {
+                        Vector3.new(1.50269365, 74.9521561, 785.673584),
+                        Vector3.new(1.50303125, 74.9521561, 870.428955),
+                        Vector3.new(7.50411129, 74.9521561, 931.026855),
+                        Vector3.new(57.4868393, 74.9521561, 938.513123),
+                        Vector3.new(102.098129, 74.9521561, 972.838257),
+                        Vector3.new(57.4868355, 74.9521561, 1004.31311),
+                        Vector3.new(7.66683578, 74.9521561, 1004.31311),
+                        Vector3.new(1.50303125, 74.9521561, 1058.6134),
+                    }
+
+                    for index, point in ipairs(keycapPoints) do
+                        if not running() or wins.Value > before then return wins.Value > before end
+                        setInfo("STAGE 4", "Crossing keycap " .. index .. " of 8 without stopping.", (index - 1) / 8 * 100)
+                        if not moveToXZ(point.X, point.Z, before, "Stage 4 keycap " .. index, 140, true, true, index > 1) then
+                            return false
+                        end
+                    end
+
+                    local stage4Treadmill = workspace:WaitForChild("Treadmill"):GetChildren()[15]:GetChildren()[13]
+                    local stage4TreadmillPos = positionOf(stage4Treadmill)
+                    setInfo("STAGE 4", "Crossing to the Stage 4 treadmill.", 90)
+                    if not moveToXZ(stage4TreadmillPos.X, stage4TreadmillPos.Z, before, "Stage 4 treadmill", 140, true, true, true) then
+                        return false
+                    end
+                    if not running() or wins.Value > before then return wins.Value > before end
+
+                    setInfo("GOING TO +10 WIN", "Moving to Stage 5 WinBlock4.", 95)
                     local result = moveToXZ(winPos.X, winPos.Z, before, "+10 Win block")
                     return result == "WIN" or wins.Value > before
                 end
