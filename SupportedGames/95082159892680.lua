@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 63
+-- BZHUB GUI-only module revision 64
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -363,6 +363,7 @@ function GameModule.Register(api)
                     local started = os.clock()
                     local didJump = false
                     local nextInfiniteJumpAt = 0
+                    local jumpCycleArmed = true
                     local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                     local initialDistance = startRoot and (Vector2.new(targetX, targetZ) - Vector2.new(startRoot.Position.X, startRoot.Position.Z)).Magnitude or 0
                     targetLabel = targetLabel or "destination"
@@ -418,17 +419,22 @@ function GameModule.Register(api)
                             humanoid.Jump = true
                             didJump = true
                         end
-                        if infiniteJump and os.clock() >= nextInfiniteJumpAt then
-                            -- Controlled infinite jump: pulse at a slower interval
-                            -- and cap upward speed so repeated jumps cannot launch
-                            -- the character excessively high.
-                            humanoid.Jump = true
-                            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                            local jumpVelocity = root.AssemblyLinearVelocity
-                            root.AssemblyLinearVelocity = Vector3.new(
-                                jumpVelocity.X, math.min(jumpVelocity.Y, 26), jumpVelocity.Z
-                            )
-                            nextInfiniteJumpAt = os.clock() + 0.48
+                        if infiniteJump then
+                            local verticalSpeed = root.AssemblyLinearVelocity.Y
+                            -- One short, controlled jump pulse per arc. Wait until
+                            -- the character is descending before starting the next,
+                            -- rather than stacking jumps and flying upward forever.
+                            if verticalSpeed < -1 then jumpCycleArmed = true end
+                            if jumpCycleArmed and os.clock() >= nextInfiniteJumpAt
+                                and (verticalSpeed <= 0 or humanoid.FloorMaterial ~= Enum.Material.Air) then
+                                humanoid.Jump = true
+                                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                                root.AssemblyLinearVelocity = Vector3.new(
+                                    root.AssemblyLinearVelocity.X, 30, root.AssemblyLinearVelocity.Z
+                                )
+                                jumpCycleArmed = false
+                                nextInfiniteJumpAt = os.clock() + 0.22
+                            end
                         end
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
@@ -437,14 +443,18 @@ function GameModule.Register(api)
                             local direction = Vector3.new(dx / distance, 0, dz / distance)
                             humanoid:Move(direction, false)
                             local velocity = root.AssemblyLinearVelocity
+                            local horizontalSpeed = maxSpeed
+                            if infiniteJump and distance < 12 then
+                                horizontalSpeed = math.min(maxSpeed, math.max(10, distance * 7))
+                            end
                             root.AssemblyLinearVelocity = Vector3.new(
-                                direction.X * maxSpeed,
+                                direction.X * horizontalSpeed,
                                 velocity.Y,
-                                direction.Z * maxSpeed
+                                direction.Z * horizontalSpeed
                             )
                         end
 
-                        local stopRadius = math.max(1.5, maxSpeed / 60 * 1.35)
+                        local stopRadius = infiniteJump and 0.65 or math.max(1.5, maxSpeed / 60 * 1.35)
                         if distance <= stopRadius then
                             if continuous then return true end
                             hardStop(humanoid, root)
@@ -594,7 +604,7 @@ function GameModule.Register(api)
                     -- of the final keycap. Intermediate keycap calculations are skipped.
                     local finalKeycap = Vector3.new(1.50303125, 74.9521561, 1058.6134)
                     setInfo("STAGE 4", "Infinite-jumping directly to the final keycap.", 75)
-                    if not moveToXZ(finalKeycap.X, finalKeycap.Z, before, "Final Stage 4 keycap", 140, true, true, true, true) then
+                    if not moveToXZ(finalKeycap.X, finalKeycap.Z, before, "Final Stage 4 keycap", 140, false, true, true, true) then
                         return false
                     end
 
