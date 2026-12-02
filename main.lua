@@ -4,7 +4,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
-print("V48 LOADED")
+print("V49 LOADED")
 
 --==================================================
 -- CONFIGURATION
