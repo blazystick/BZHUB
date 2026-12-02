@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 59
+-- BZHUB GUI-only module revision 60
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -331,14 +331,17 @@ function GameModule.Register(api)
                 local stage2 = structure:WaitForChild("Stage2")
                 local isStage2Farm = selectedWorld == "[ World 1 ] Win: 3"
                 local isStage3Farm = selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20"
+                local isStage4Farm = selectedWorld == "[ World 1 ] Win: 20"
                 local stageGate = stage2:WaitForChild("TransparentWallStage2")
                 local safeGate = structure:WaitForChild("Stage1"):WaitForChild("TransparentWallSafeZone1")
                 local stage3Gate = isStage3Farm and structure:WaitForChild("Stage3"):WaitForChild("TransparentWallStage3") or nil
-                local winBlock = isStage3Farm
+                local winBlock = isStage4Farm
                     and structure:WaitForChild("Stage5"):WaitForChild("WinBlock4")
-                    or (isStage2Farm
-                        and structure:WaitForChild("Stage3"):WaitForChild("WinBlock2")
-                        or stage2:WaitForChild("WinBlock1"))
+                    or (isStage3Farm
+                        and structure:WaitForChild("Stage4"):WaitForChild("WinBlock3")
+                        or (isStage2Farm
+                            and structure:WaitForChild("Stage3"):WaitForChild("WinBlock2")
+                            or stage2:WaitForChild("WinBlock1")))
 
                 local function positionOf(object)
                     if object:IsA("BasePart") then return object.Position end
@@ -550,13 +553,16 @@ function GameModule.Register(api)
                     if not moveToXZ(treadmillPos.X, treadmillPos.Z, before, "Stage 3 treadmill", nil, true) then return false end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    -- Stage 4 begins at the existing Stage 4 WinBlock3 safe area.
-                    local stage4 = structure:WaitForChild("Stage4")
-                    local stage4Start = positionOf(stage4:WaitForChild("WinBlock3"))
-                    setInfo("STAGE 4", "Entering the Stage 4 keycap course.", 0)
-                    if not moveToXZ(stage4Start.X, stage4Start.Z, before, "Stage 4 start", nil, true, true, false) then return false end
-                    if not running() or wins.Value > before then return wins.Value > before end
+                    -- +10 ends on Stage 4 WinBlock3. Do not step onto it while
+                    -- farming +20: that block would award the wrong win.
+                    if not isStage4Farm then
+                        setInfo("GOING TO +10 WIN", "Moving to Stage 4 WinBlock3.", 95)
+                        local result = moveToXZ(winPos.X, winPos.Z, before, "+10 Win block")
+                        return result == "WIN" or wins.Value > before
+                    end
 
+                    -- For +20, bypass Stage 4 WinBlock3 entirely and head
+                    -- directly from the Stage 3 treadmill to the first keycap.
                     -- Ordered keycap centers supplied by the user (not Explorer order).
                     local keycapPoints = {
                         Vector3.new(1.50269365, 74.9521561, 785.673584),
@@ -585,8 +591,8 @@ function GameModule.Register(api)
                     end
                     if not running() or wins.Value > before then return wins.Value > before end
 
-                    setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4.", 95)
-                    local result = moveToXZ(winPos.X, winPos.Z, before, "+10 Win block")
+                    setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4 (without touching +10).", 95)
+                    local result = moveToXZ(winPos.X, winPos.Z, before, "+20 Win block")
                     return result == "WIN" or wins.Value > before
                 end
 
@@ -601,7 +607,7 @@ function GameModule.Register(api)
                         local succeeded = false
 
                         if isStage3Farm then
-                            status.Text = "Route: Stage 2 then +20..."
+                            status.Text = isStage4Farm and "Route: Stage 2 then Stage 4 +20..." or "Route: Stage 2 then +10..."
                             succeeded = stage2Route(before, true)
                             if running() and wins.Value <= before and succeeded then
                                 stage3SpeedMode = true
@@ -647,8 +653,9 @@ function GameModule.Register(api)
                         end
 
                         if running() and isStage3Farm and wins.Value <= before then
-                            status.Text = "+10 not received — resetting..."
-                            setInfo("WIN NOT RECEIVED", "+10 Win was not confirmed. Resetting and retrying the full route.", 0)
+                            local expectedWin = isStage4Farm and "+20" or "+10"
+                            status.Text = expectedWin .. " not received — resetting..."
+                            setInfo("WIN NOT RECEIVED", expectedWin .. " Win was not confirmed. Resetting and retrying the full route.", 0)
                             retryAfterReset = true
                             local currentHumanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
                             if currentHumanoid then currentHumanoid:ChangeState(Enum.HumanoidStateType.Dead) end
@@ -1020,8 +1027,8 @@ function GameModule.Register(api)
                     return
                 end
                 clearInfoWindow()
-                setInfo("AUTO FARM STARTED", (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Initializing the Stage 2 → Stage 4 +20 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
-                status.Text = (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Starting +20 Win route..." or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route...")
+                setInfo("AUTO FARM STARTED", (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and "Initializing the " .. (selectedWorld == "[ World 1 ] Win: 20" and "Stage 2 → Stage 4 +20 Win route..." or "Stage 2 → +10 Win route...") or (selectedWorld == "[ World 1 ] Win: 3" and "Initializing the Stage 2 +3 Win route..." or "Initializing the +1 Win route..."), 0)
+                status.Text = (selectedWorld == "[ World 1 ] Win: 10" or selectedWorld == "[ World 1 ] Win: 20") and (selectedWorld == "[ World 1 ] Win: 20" and "Starting +20 Win route..." or "Starting +10 Win route...") or (selectedWorld == "[ World 1 ] Win: 3" and "Starting +3 Win route..." or "Starting +1 Win route...")
                 startFarm()
             else
                 stopFarm()
