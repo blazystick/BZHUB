@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 72
+-- BZHUB GUI-only module revision 73
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -608,14 +608,15 @@ function GameModule.Register(api)
                         return false
                     end
 
-                    -- The four-jump keycap section is the final reduced-speed segment.
-                    -- Restore the selected speed before leaving it for the next stage.
+                    -- Force-reset the reduced-speed mode before leaving the keycaps.
+                    -- The Stage 4 treadmill approach gets a 1000-speed minimum so
+                    -- no stale 140-speed mode or cached WalkSpeed can slow this leg.
                     stage3SpeedMode = false
 
                     local stage4Treadmill = workspace:WaitForChild("Treadmill"):GetChildren()[15]:GetChildren()[13]
                     local stage4TreadmillPos = positionOf(stage4Treadmill)
-                    setInfo("STAGE 4", "Crossing to the Stage 4 treadmill at selected speed.", 90)
-                    if not moveToXZ(stage4TreadmillPos.X, stage4TreadmillPos.Z, before, "Stage 4 treadmill", nil, true, true, true) then
+                    setInfo("STAGE 4", "Sprinting to the Stage 4 treadmill at extreme speed.", 90)
+                    if not moveToXZ(stage4TreadmillPos.X, stage4TreadmillPos.Z, before, "Stage 4 treadmill", nil, true, true, true, false, 1000) then
                         return false
                     end
                     if not running() or wins.Value > before then return wins.Value > before end
