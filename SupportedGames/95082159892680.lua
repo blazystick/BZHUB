@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 73
+-- BZHUB GUI-only module revision 74
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -98,9 +98,13 @@ function GameModule.Register(api)
         }, mainToggle)
         corner(mainState, 7)
 
+        local unfinishedNotice = makeLabel(card, "UnfinishedNotice", "THIS GAME'S SCRIPT IS CURRENTLY UNFINISHED.",
+            UDim2.fromOffset(15, 57), UDim2.new(1, -30, 0, 18), 9, Color3.fromRGB(255, 75, 75), true)
+        unfinishedNotice.TextXAlignment = Enum.TextXAlignment.Center
+
         local options = make("Frame", {
             Name = "FarmOptions",
-            Position = UDim2.fromOffset(14, 68),
+            Position = UDim2.fromOffset(14, 86),
             Size = UDim2.new(1, -28, 0, 130),
             BackgroundTransparency = 1
         }, card)
@@ -1048,13 +1052,13 @@ function GameModule.Register(api)
             end
 
             local cardTween = TweenService:Create(card, info, {
-                Size = UDim2.new(1, -36, 0, show and 180 or 70)
+                Size = UDim2.new(1, -36, 0, show and 198 or 88)
             })
             table.insert(optionTweens, cardTween)
             cardTween:Play()
 
             local positionTween = TweenService:Create(options, info, {
-                Position = show and UDim2.fromOffset(14, 68) or UDim2.fromOffset(14, 38)
+                Position = show and UDim2.fromOffset(14, 86) or UDim2.fromOffset(14, 56)
             })
             table.insert(optionTweens, positionTween)
             positionTween:Play()
@@ -1179,8 +1183,8 @@ function GameModule.Register(api)
 
         setSpeed(60)
         options.Visible = true
-        options.Position = UDim2.fromOffset(14, 68)
-        card.Size = UDim2.new(1, -36, 0, 180)
+        options.Position = UDim2.fromOffset(14, 86)
+        card.Size = UDim2.new(1, -36, 0, 198)
 
         page.AncestryChanged:Connect(function(_, parent)
             if not parent then
