@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 67
+-- BZHUB GUI-only module revision 68
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -431,7 +431,7 @@ function GameModule.Register(api)
                                 jumpsInCycle = jumpsInCycle + 1
                                 nextInfiniteJumpAt = os.clock() + 0.22
                             end
-                        endd
+                        end
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
                         -- velocity toward the current waypoint immediately.
