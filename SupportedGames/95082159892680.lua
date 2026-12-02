@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 65
+-- BZHUB GUI-only module revision 66
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -363,7 +363,6 @@ function GameModule.Register(api)
                     local started = os.clock()
                     local didJump = false
                     local nextInfiniteJumpAt = 0
-                    local jumpCycleArmed = true
                     local jumpsInCycle = 0
                     local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                     local initialDistance = startRoot and (Vector2.new(targetX, targetZ) - Vector2.new(startRoot.Position.X, startRoot.Position.Z)).Magnitude or 0
@@ -420,15 +419,11 @@ function GameModule.Register(api)
                             humanoid.Jump = true
                             didJump = true
                         end
-                        if infiniteJump then
+                        if infiniteJump and jumpsInCycle < 2 then
+                            -- Exactly two jump pulses for this final-keycap run.
+                            -- Never restart the pair after the second jump.
                             local verticalSpeed = root.AssemblyLinearVelocity.Y
-                            -- Two controlled jump pulses per cycle, then wait for
-                            -- descent before allowing the next pair.
-                            if verticalSpeed < -1 and jumpsInCycle >= 2 then
-                                jumpCycleArmed = true
-                                jumpsInCycle = 0
-                            end
-                            if jumpCycleArmed and jumpsInCycle == 0
+                            if jumpsInCycle == 0
                                 and (verticalSpeed <= 0 or humanoid.FloorMaterial ~= Enum.Material.Air) then
                                 humanoid.Jump = true
                                 humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
@@ -436,7 +431,6 @@ function GameModule.Register(api)
                                     root.AssemblyLinearVelocity.X, 30, root.AssemblyLinearVelocity.Z
                                 )
                                 jumpsInCycle = 1
-                                jumpCycleArmed = false
                                 nextInfiniteJumpAt = os.clock() + 0.22
                             elseif jumpsInCycle == 1 and os.clock() >= nextInfiniteJumpAt then
                                 humanoid.Jump = true
