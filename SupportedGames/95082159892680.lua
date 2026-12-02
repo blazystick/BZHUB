@@ -99,12 +99,13 @@ function GameModule.Register(api)
         corner(mainState, 7)
 
         local unfinishedNotice = makeLabel(card, "UnfinishedNotice", "THIS GAME'S SCRIPT IS CURRENTLY UNFINISHED.",
-            UDim2.fromOffset(15, 57), UDim2.new(1, -30, 0, 18), 9, Color3.fromRGB(255, 75, 75), true)
+            UDim2.fromOffset(15, 54), UDim2.new(1, -30, 0, 28), 12, Color3.fromRGB(255, 75, 75), true)
         unfinishedNotice.TextXAlignment = Enum.TextXAlignment.Center
+        unfinishedNotice.TextWrapped = true
 
         local options = make("Frame", {
             Name = "FarmOptions",
-            Position = UDim2.fromOffset(14, 86),
+            Position = UDim2.fromOffset(14, 88),
             Size = UDim2.new(1, -28, 0, 130),
             BackgroundTransparency = 1
         }, card)
