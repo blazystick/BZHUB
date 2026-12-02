@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 70
+-- BZHUB GUI-only module revision 71
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -615,6 +615,10 @@ function GameModule.Register(api)
                         return false
                     end
                     if not running() or wins.Value > before then return wins.Value > before end
+
+                    -- The reduced Stage 3/4 speed ends here. Stage 5 and Stage 6
+                    -- must use the user's selected speed boost (bridge keeps its 700 minimum).
+                    stage3SpeedMode = false
 
                     if not isStage5Farm then
                         setInfo("GOING TO +20 WIN", "Moving to Stage 5 WinBlock4 (without touching +10).", 95)
