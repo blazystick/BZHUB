@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 66
+-- BZHUB GUI-only module revision 67
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -419,28 +419,19 @@ function GameModule.Register(api)
                             humanoid.Jump = true
                             didJump = true
                         end
-                        if infiniteJump and jumpsInCycle < 2 then
-                            -- Exactly two jump pulses for this final-keycap run.
-                            -- Never restart the pair after the second jump.
-                            local verticalSpeed = root.AssemblyLinearVelocity.Y
+                        if infiniteJump and jumpsInCycle < 4 then
+                            -- Perform exactly four jump pulses, then continue to Stage 5.
                             if jumpsInCycle == 0
-                                and (verticalSpeed <= 0 or humanoid.FloorMaterial ~= Enum.Material.Air) then
+                                or os.clock() >= nextInfiniteJumpAt then
                                 humanoid.Jump = true
                                 humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
                                 root.AssemblyLinearVelocity = Vector3.new(
                                     root.AssemblyLinearVelocity.X, 30, root.AssemblyLinearVelocity.Z
                                 )
-                                jumpsInCycle = 1
+                                jumpsInCycle = jumpsInCycle + 1
                                 nextInfiniteJumpAt = os.clock() + 0.22
-                            elseif jumpsInCycle == 1 and os.clock() >= nextInfiniteJumpAt then
-                                humanoid.Jump = true
-                                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                                root.AssemblyLinearVelocity = Vector3.new(
-                                    root.AssemblyLinearVelocity.X, 30, root.AssemblyLinearVelocity.Z
-                                )
-                                jumpsInCycle = 2
                             end
-                        end
+                        endd
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
                         -- velocity toward the current waypoint immediately.
