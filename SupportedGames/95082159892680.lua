@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 62
+-- BZHUB GUI-only module revision 63
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -362,6 +362,7 @@ function GameModule.Register(api)
                 local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart, infiniteJump)
                     local started = os.clock()
                     local didJump = false
+                    local nextInfiniteJumpAt = 0
                     local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                     local initialDistance = startRoot and (Vector2.new(targetX, targetZ) - Vector2.new(startRoot.Position.X, startRoot.Position.Z)).Magnitude or 0
                     targetLabel = targetLabel or "destination"
@@ -417,13 +418,17 @@ function GameModule.Register(api)
                             humanoid.Jump = true
                             didJump = true
                         end
-                        if infiniteJump then
-                            -- Keep re-triggering Jump while travelling to the final
-                            -- Stage 4 keycap; do not calculate or schedule jump counts.
+                        if infiniteJump and os.clock() >= nextInfiniteJumpAt then
+                            -- Controlled infinite jump: pulse at a slower interval
+                            -- and cap upward speed so repeated jumps cannot launch
+                            -- the character excessively high.
                             humanoid.Jump = true
-                            if humanoid.FloorMaterial == Enum.Material.Air then
-                                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-                            end
+                            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                            local jumpVelocity = root.AssemblyLinearVelocity
+                            root.AssemblyLinearVelocity = Vector3.new(
+                                jumpVelocity.X, math.min(jumpVelocity.Y, 26), jumpVelocity.Z
+                            )
+                            nextInfiniteJumpAt = os.clock() + 0.48
                         end
 
                         -- Bypass gradual humanoid acceleration: apply full horizontal
