@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 61
+-- BZHUB GUI-only module revision 62
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -359,7 +359,7 @@ function GameModule.Register(api)
                     return character, humanoid, root
                 end
 
-                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart)
+                local function moveToXZ(targetX, targetZ, oldWins, targetLabel, speedCap, avoidSnap, continuous, jumpAtStart, infiniteJump)
                     local started = os.clock()
                     local didJump = false
                     local startRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -413,25 +413,16 @@ function GameModule.Register(api)
                         if speedCap then maxSpeed = math.min(maxSpeed, speedCap) end
                         humanoid.WalkSpeed = maxSpeed
                         if jumpAtStart and not didJump then
-                            -- Never issue another jump while airborne. Wait for a real
-                            -- landing first, with a short timeout to avoid hanging.
-                            local landDeadline = os.clock() + 1.8
-                            while running() and humanoid.Parent and root.Parent
-                                and humanoid.FloorMaterial == Enum.Material.Air
-                                and os.clock() < landDeadline do
-                                RunService.Heartbeat:Wait()
-                            end
-
-                            if humanoid.FloorMaterial ~= Enum.Material.Air then
-                                -- Lower the jump arc so the character does not hit
-                                -- the wall above the Stage 4 gate.
-                                if humanoid.UseJumpPower then
-                                    humanoid.JumpPower = math.min(humanoid.JumpPower, 35)
-                                else
-                                    humanoid.JumpHeight = math.min(humanoid.JumpHeight, 5)
-                                end
-                                humanoid.Jump = true
-                                didJump = true
+                            -- Start the jump immediately at the requested launch point.
+                            humanoid.Jump = true
+                            didJump = true
+                        end
+                        if infiniteJump then
+                            -- Keep re-triggering Jump while travelling to the final
+                            -- Stage 4 keycap; do not calculate or schedule jump counts.
+                            humanoid.Jump = true
+                            if humanoid.FloorMaterial == Enum.Material.Air then
+                                humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
                             end
                         end
 
@@ -581,23 +572,25 @@ function GameModule.Register(api)
                     -- For +20, bypass Stage 4 WinBlock3 entirely and head
                     -- directly from the Stage 3 treadmill to the first keycap.
                     -- Ordered keycap centers supplied by the user (not Explorer order).
-                    local keycapPoints = {
+                    local launchPoints = {
                         Vector3.new(1.50269365, 74.9521561, 785.673584),
                         Vector3.new(1.50303125, 74.9521561, 870.428955),
-                        Vector3.new(7.50411129, 74.9521561, 931.026855),
-                        Vector3.new(57.4868393, 74.9521561, 938.513123),
-                        Vector3.new(102.098129, 74.9521561, 972.838257),
-                        Vector3.new(57.4868355, 74.9521561, 1004.31311),
-                        Vector3.new(7.66683578, 74.9521561, 1004.31311),
-                        Vector3.new(1.50303125, 74.9521561, 1058.6134),
                     }
 
-                    for index, point in ipairs(keycapPoints) do
+                    for index, point in ipairs(launchPoints) do
                         if not running() or wins.Value > before then return wins.Value > before end
-                        setInfo("STAGE 4", "Crossing keycap " .. index .. " of 8 without stopping.", (index - 1) / 8 * 100)
-                        if not moveToXZ(point.X, point.Z, before, "Stage 4 keycap " .. index, 140, true, true, index > 1) then
+                        setInfo("STAGE 4", "Moving to jump launch point " .. index .. " of 2.", (index - 1) / 8 * 100)
+                        if not moveToXZ(point.X, point.Z, before, "Stage 4 launch point " .. index, 140, true, true, false) then
                             return false
                         end
+                    end
+
+                    -- From the second point, jump continuously in the direction
+                    -- of the final keycap. Intermediate keycap calculations are skipped.
+                    local finalKeycap = Vector3.new(1.50303125, 74.9521561, 1058.6134)
+                    setInfo("STAGE 4", "Infinite-jumping directly to the final keycap.", 75)
+                    if not moveToXZ(finalKeycap.X, finalKeycap.Z, before, "Final Stage 4 keycap", 140, true, true, true, true) then
+                        return false
                     end
 
                     local stage4Treadmill = workspace:WaitForChild("Treadmill"):GetChildren()[15]:GetChildren()[13]
