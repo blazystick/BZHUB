@@ -1271,6 +1271,163 @@ function GameModule.Register(api)
                 if freezeGui and freezeGui.Parent then freezeGui:Destroy() end
             end
         end)
+
+    end)
+
+    api.AddCategory("Movement", "MOVEMENT", function(page)
+        local Players = game:GetService("Players")
+        local RunService = game:GetService("RunService")
+        local UIS = game:GetService("UserInputService")
+        local player = Players.LocalPlayer
+        local gui = player:WaitForChild("PlayerGui")
+        local old = gui:FindFirstChild("BZHUB_MovementControls")
+        if old then old:Destroy() end
+        local screen = Instance.new("ScreenGui")
+        screen.Name, screen.ResetOnSpawn, screen.DisplayOrder = "BZHUB_MovementControls", false, 10041
+        screen.Parent = gui
+        local panel = Instance.new("Frame")
+        panel.Position, panel.Size = UDim2.fromOffset(18,18), UDim2.new(1,-36,0,142)
+        panel.BackgroundColor3, panel.BorderSizePixel = Color3.fromRGB(16,21,32), 0
+        panel.Parent = page
+        Instance.new("UICorner",panel).CornerRadius = UDim.new(0,12)
+        local run = Instance.new("TextButton")
+        run.Name, run.Position, run.Size = "AutoRunToggle", UDim2.fromOffset(12,12), UDim2.new(1,-24,0,40)
+        run.BackgroundColor3, run.BorderSizePixel, run.AutoButtonColor = Color3.fromRGB(34,43,56), 0, false
+        run.Font, run.TextSize, run.TextColor3, run.Text = Enum.Font.GothamBold, 12, Color3.new(1,1,1), "AUTO RUN: OFF"
+        run.Parent = panel
+        Instance.new("UICorner",run).CornerRadius = UDim.new(0,8)
+        local label = Instance.new("TextLabel")
+        label.BackgroundTransparency, label.Position, label.Size = 1, UDim2.fromOffset(14,60), UDim2.new(1,-28,0,20)
+        label.Font, label.TextSize, label.TextColor3, label.TextXAlignment = Enum.Font.GothamSemibold, 11, Color3.new(1,1,1), Enum.TextXAlignment.Left
+        label.Text, label.Parent = "TWEEN SPEED: 16", panel
+        local track = Instance.new("TextButton")
+        track.Name, track.Position, track.Size = "TweenSpeedSlider", UDim2.fromOffset(14,91), UDim2.new(1,-28,0,12)
+        track.BackgroundColor3, track.BorderSizePixel, track.Text, track.AutoButtonColor = Color3.fromRGB(49,57,71), 0, "", false
+        track.Parent = panel
+        Instance.new("UICorner",track).CornerRadius = UDim.new(1,0)
+        local fill = Instance.new("Frame")
+        fill.Size, fill.BackgroundColor3, fill.BorderSizePixel, fill.Parent = UDim2.new(0,0,1,0), Color3.fromRGB(91,190,255), 0, track
+        Instance.new("UICorner",fill).CornerRadius = UDim.new(1,0)
+        local hint = Instance.new("TextLabel")
+        hint.BackgroundTransparency, hint.Position, hint.Size = 1, UDim2.fromOffset(14,110), UDim2.new(1,-28,0,25)
+        hint.Font, hint.TextSize, hint.TextColor3, hint.TextXAlignment = Enum.Font.Gotham, 9, Color3.fromRGB(145,155,170), Enum.TextXAlignment.Left
+        hint.Text, hint.Parent = "Camera-relative forward movement; speed applies while Auto Run is active.", panel
+        local enabled, dragging, speed = false, false, 16
+        local connection
+        local function humanoid()
+            local c = player.Character
+            return c and c:FindFirstChildOfClass("Humanoid")
+        end
+        local function setSpeed(v)
+            speed = math.clamp(math.floor(v+0.5),16,250)
+            label.Text = "TWEEN SPEED: "..speed
+            fill.Size = UDim2.new((speed-16)/234,0,1,0)
+            local h = humanoid()
+            if h and enabled then game:GetService("TweenService"):Create(h,TweenInfo.new(0.15),{WalkSpeed=speed}):Play() end
+        end
+        local function setEnabled(v)
+            enabled = v
+            run.Text = "AUTO RUN: "..(v and "ON" or "OFF")
+            run.BackgroundColor3 = v and Color3.fromRGB(30,105,82) or Color3.fromRGB(34,43,56)
+            if connection then connection:Disconnect() connection=nil end
+            if v then
+                connection = RunService.Heartbeat:Connect(function()
+                    local h, camera = humanoid(), workspace.CurrentCamera
+                    if not h or not camera then return end
+                    h.WalkSpeed = speed
+                    local f = Vector3.new(camera.CFrame.LookVector.X,0,camera.CFrame.LookVector.Z)
+                    if f.Magnitude > 0.01 then h:Move(f.Unit,false) end
+                end)
+            else
+                local h = humanoid()
+                if h then h:Move(Vector3.zero,false) end
+            end
+        end
+        run.MouseButton1Click:Connect(function() setEnabled(not enabled) end)
+        local function slide(input)
+            setSpeed(16+math.clamp((input.Position.X-track.AbsolutePosition.X)/math.max(track.AbsoluteSize.X,1),0,1)*234)
+        end
+        track.InputBegan:Connect(function(i)
+            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true slide(i) end
+        end)
+        UIS.InputChanged:Connect(function(i)
+            if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then slide(i) end
+        end)
+        UIS.InputEnded:Connect(function(i)
+            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end
+        end)
+        page.AncestryChanged:Connect(function(_,p) if not p then setEnabled(false) if screen.Parent then screen:Destroy() end end end)
+        setSpeed(16)
+    end)
+
+    api.AddCategory("Defense", "DEFENSE", function(page)
+        local Players = game:GetService("Players")
+        local RunService = game:GetService("RunService")
+        local player = Players.LocalPlayer
+        local gui = player:WaitForChild("PlayerGui")
+        local old = gui:FindFirstChild("BZHUB_DefenseControls")
+        if old then old:Destroy() end
+        local screen = Instance.new("ScreenGui")
+        screen.Name, screen.ResetOnSpawn, screen.DisplayOrder = "BZHUB_DefenseControls", false, 10042
+        screen.Parent = gui
+        local panel = Instance.new("Frame")
+        panel.Position, panel.Size = UDim2.fromOffset(18,18), UDim2.new(1,-36,0,150)
+        panel.BackgroundColor3, panel.BorderSizePixel, panel.Parent = Color3.fromRGB(16,21,32), 0, page
+        Instance.new("UICorner",panel).CornerRadius = UDim.new(0,12)
+        local function button(name,text,y)
+            local b=Instance.new("TextButton")
+            b.Name,b.Position,b.Size=name,UDim2.fromOffset(12,y),UDim2.new(1,-24,0,40)
+            b.BackgroundColor3,b.BorderSizePixel,b.AutoButtonColor=Color3.fromRGB(34,43,56),0,false
+            b.Font,b.TextSize,b.TextColor3,b.Text=Enum.Font.GothamBold,11,Color3.new(1,1,1),text..": OFF"
+            b.Parent=panel
+            Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+            return b
+        end
+        local dodge,anti=button("SmartWallDodgeToggle","SMART WALL DODGE",12),button("AntiHitWorld2Toggle","ANTI HIT WORLD 2",60)
+        local note=Instance.new("TextLabel")
+        note.BackgroundTransparency,note.Position,note.Size=1,UDim2.fromOffset(14,108),UDim2.new(1,-28,0,34)
+        note.Font,note.TextSize,note.TextColor3,note.TextWrapped=Enum.Font.Gotham,9,Color3.fromRGB(145,155,170),true
+        note.Text="Client-side obstacle avoidance only. It does not disable server damage or game protections."
+        note.Parent=panel
+        local wallOn,world2On=false,false
+        local function paint(b,title,on)
+            b.Text=title..": "..(on and "ON" or "OFF")
+            b.BackgroundColor3=on and Color3.fromRGB(30,105,82) or Color3.fromRGB(34,43,56)
+        end
+        dodge.MouseButton1Click:Connect(function() wallOn=not wallOn paint(dodge,"SMART WALL DODGE",wallOn) end)
+        anti.MouseButton1Click:Connect(function() world2On=not world2On paint(anti,"ANTI HIT WORLD 2",world2On) end)
+        local conn=RunService.Heartbeat:Connect(function()
+            if not wallOn and not world2On then return end
+            local c=player.Character
+            local root=c and c:FindFirstChild("HumanoidRootPart")
+            local h=c and c:FindFirstChildOfClass("Humanoid")
+            if not root or not h or h.Health<=0 then return end
+            local move=h.MoveDirection
+            if move.Magnitude<0.05 then return end
+            local params=RaycastParams.new()
+            params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={c}
+            local origin=root.Position+Vector3.new(0,1.3,0)
+            local right=root.CFrame.RightVector
+            local rays={move.Unit, (move.Unit+right*0.85).Unit, (move.Unit-right*0.85).Unit}
+            local blocked={false,false,false}
+            for i,dir in ipairs(rays) do
+                local hit=workspace:Raycast(origin,dir*7,params)
+                if hit then
+                    local n=string.lower(hit.Instance.Name)
+                    local hazard=string.find(n,"hazard") or string.find(n,"lava") or string.find(n,"kill")
+                        or string.find(n,"damage") or string.find(n,"spike") or string.find(n,"laser")
+                    if wallOn and i==1 and hit.Instance.CanCollide then blocked[i]=true end
+                    if world2On and hazard then blocked[i]=true end
+                end
+            end
+            if blocked[1] or blocked[2] or blocked[3] then
+                if not blocked[2] then h:Move((move.Unit*0.35+right*0.9).Unit,false)
+                elseif not blocked[3] then h:Move((move.Unit*0.35-right*0.9).Unit,false)
+                else h:Move(-move.Unit,false) end
+            end
+        end)
+        page.AncestryChanged:Connect(function(_,p) if not p then conn:Disconnect() if screen.Parent then screen:Destroy() end end end)
     end)
 end
 
