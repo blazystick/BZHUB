@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 74
+-- BZHUB GUI-only module revision 75
 local GameModule = {}
 
 function GameModule.Register(api)
@@ -8,7 +8,8 @@ function GameModule.Register(api)
         local TweenService = game:GetService("TweenService")
         local UserInputService = game:GetService("UserInputService")
         local player = Players.LocalPlayer
-        local playerGui = player:WaitForChild("PlayerGui")local accent = Color3.fromRGB(91, 190, 255)
+        local playerGui = player:WaitForChild("PlayerGui")
+        local accent = Color3.fromRGB(91, 190, 255)
         local panelColor = Color3.fromRGB(16, 21, 32)
         local cardColor = Color3.fromRGB(23, 31, 45)
         local textColor = Color3.fromRGB(235, 240, 250)
@@ -301,6 +302,79 @@ function GameModule.Register(api)
         local previousMouseIcon = mouse.Icon
         local sliderHovering = false
         local farmSession = 0
+
+        -- Local-only position lock. This does not alter server ownership or remotes.
+        local freezeEnabled = false
+        local frozenRoot = nil
+        local frozenOriginalAnchored = false
+        local freezeGui = make("ScreenGui", {
+            Name = "BZHUB_FreezeControl",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            DisplayOrder = 10040,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        }, playerGui)
+        local freezeButton = make("TextButton", {
+            Name = "FreezePositionToggle",
+            AnchorPoint = Vector2.new(1, 1),
+            Position = UDim2.new(1, -18, 1, -72),
+            Size = UDim2.fromOffset(164, 38),
+            BackgroundColor3 = Color3.fromRGB(34, 43, 56),
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = Enum.Font.GothamBold,
+            Text = "FREEZE POSITION: OFF",
+            TextColor3 = textColor,
+            TextSize = 11,
+            ZIndex = 50
+        }, freezeGui)
+        corner(freezeButton, 9)
+        outline(freezeButton, 0.2)
+
+        local function setFreezeEnabled(enabled)
+            if enabled then
+                if farmEnabled then
+                    status.Text = "Turn Auto Farm off before freezing your position."
+                    return
+                end
+                local character = player.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                if not root or not root:IsA("BasePart") then
+                    status.Text = "Freeze unavailable: character root not found."
+                    return
+                end
+                frozenRoot = root
+                frozenOriginalAnchored = root.Anchored
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+                root.Anchored = true
+                freezeEnabled = true
+            else
+                if frozenRoot and frozenRoot.Parent then
+                    frozenRoot.Anchored = frozenOriginalAnchored
+                    if not frozenOriginalAnchored then
+                        frozenRoot.AssemblyLinearVelocity = Vector3.zero
+                        frozenRoot.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end
+                frozenRoot = nil
+                freezeEnabled = false
+            end
+            freezeButton.Text = freezeEnabled and "FREEZE POSITION: ON" or "FREEZE POSITION: OFF"
+            freezeButton.BackgroundColor3 = freezeEnabled
+                and Color3.fromRGB(30, 105, 82)
+                or Color3.fromRGB(34, 43, 56)
+        end
+
+        freezeButton.MouseButton1Click:Connect(function()
+            setFreezeEnabled(not freezeEnabled)
+        end)
+
+        local freezeCharacterRemoving = player.CharacterRemoving:Connect(function(character)
+            if frozenRoot and frozenRoot:IsDescendantOf(character) then
+                setFreezeEnabled(false)
+            end
+        end)
 
         local function stopFarm()
             farmSession += 1
@@ -1192,6 +1266,9 @@ function GameModule.Register(api)
                 mouse.Icon = previousMouseIcon
                 if pickerFollowConnection then pickerFollowConnection:Disconnect() end
                 if pickerGui and pickerGui.Parent then pickerGui:Destroy() end
+                setFreezeEnabled(false)
+                if freezeCharacterRemoving then freezeCharacterRemoving:Disconnect() end
+                if freezeGui and freezeGui.Parent then freezeGui:Destroy() end
             end
         end)
     end)
