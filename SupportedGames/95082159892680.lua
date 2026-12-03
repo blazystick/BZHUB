@@ -1,4 +1,4 @@
--- BZHUB GUI-only module revision 75
+-- BZHUB GUI-only module revision 76
 local GameModule = {}
 
 function GameModule.Register(api)
