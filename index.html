@@ -38,6 +38,7 @@ header{
 .logo{font-size:22px;font-weight:950;letter-spacing:2px}
 .logo span{color:var(--accent)}
 .pills{display:flex;gap:9px;flex-wrap:wrap}
+.header-logout{white-space:nowrap;align-self:stretch}
 .pill{background:var(--panel);padding:9px 13px;border:1px solid var(--border);border-radius:9px;font-size:13px}
 .pill b{color:var(--accent)}
 .layout{max-width:1450px;margin:auto;padding:22px;display:grid;grid-template-columns:210px 1fr;gap:20px}
@@ -199,6 +200,7 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
   <div class="pill"><span data-tr="SEVİYE" data-en="LEVEL">SEVİYE</span> <b id="level">1</b></div>
   <div class="pill">XP <b id="xp">0</b></div>
   <div class="pill"><span data-tr="ANTRENMAN" data-en="SESSIONS">ANTRENMAN</span> <b id="sessionCount">0</b></div>
+  <button class="danger header-logout" onclick="logoutUser()">Oturumu kapat</button>
  </div>
 </header>
 <div class="layout">
@@ -373,7 +375,7 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
 
 <section class="page" id="coach">
  <div class="heading"><h1>Akıllı Antrenör</h1><p>WASD antrenmanlarındaki hata eğilimlerini analiz eder.</p></div>
- <div class="card"><h3>Genel analiz</h3><div class="coach" id="coachAnalysis">Henüz yeterli veri yok.</div><hr><h3>Tuş performansı</h3><div id="keyAnalysis" class="muted">Henüz veri yok.</div><hr><button onclick="logoutUser()">Oturumu kapat</button></div>
+ <div class="card"><h3>Genel analiz</h3><div class="coach" id="coachAnalysis">Henüz yeterli veri yok.</div><hr><h3>Tuş performansı</h3><div id="keyAnalysis" class="muted">Henüz veri yok.</div></div>
 </section>
 
 <section class="page" id="admin">
