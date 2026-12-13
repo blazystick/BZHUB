@@ -1,0 +1,250 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="application-name" content="Keyflow Coach">
+<meta name="description" content="Keyflow Coach — WASD, refleks ve FPS antrenmanlarını takip et.">
+<meta name="theme-color" content="#080e19">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Keyflow Coach">
+<meta property="og:description" content="WASD, refleks ve FPS antrenmanlarını geliştir.">
+<title>Keyflow Coach</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+ <div class="logo">KEYFLOW <span>COACH</span></div>
+ <div class="pills">
+  <div class="pill"><span data-tr="SEVİYE" data-en="LEVEL">SEVİYE</span> <b id="level">1</b></div>
+  <div class="pill">XP <b id="xp">0</b></div>
+  <div class="pill"><span data-tr="ANTRENMAN" data-en="SESSIONS">ANTRENMAN</span> <b id="sessionCount">0</b></div>
+  <button class="danger header-logout" onclick="logoutUser()">Oturumu kapat</button>
+ </div>
+</header>
+<div class="layout">
+<nav id="nav">
+ <button class="active" data-page="home">⌂ Genel Bakış</button>
+ <button data-page="training">⌨ WASD Antrenman</button>
+ <button data-page="reflex">⚡ Refleks Testi</button>
+ <button data-page="aim">🎯 3D Aim Trainer</button>
+ <button data-page="coach">🤖 Antrenör</button>
+ <button data-page="stats">📊 Performans</button>
+ <button data-page="settings">⚙ Ayarlar</button>
+</nav>
+<main>
+<section class="page active" id="home">
+ <div class="heading"><h1 data-tr="Kontrol Merkezi" data-en="Control Center">Kontrol Merkezi</h1><p data-tr="Antrenmanlarını ve gelişimini takip et." data-en="Track your training and progress.">Antrenmanlarını ve gelişimini takip et.</p></div>
+ <div class="grid three">
+  <div class="stat"><span data-tr="Toplam antrenman" data-en="Total sessions">Toplam antrenman</span><b id="homeSessions">0</b></div>
+  <div class="stat"><span data-tr="Ortalama doğruluk" data-en="Average accuracy">Ortalama doğruluk</span><b id="homeAccuracy">%0</b></div>
+  <div class="stat"><span data-tr="Toplam XP" data-en="Total XP">Toplam XP</span><b id="homeXP">0</b></div>
+ </div>
+ <div class="spacer"></div>
+ <div class="grid">
+  <div class="card"><h3>🤖 <span data-tr="Antrenörün" data-en="Your coach">Antrenörün</span></h3><div class="coach" id="homeCoach">İlk antrenmanını tamamla.</div></div>
+  <div class="card"><h3>📈 <span data-tr="Son çalışma" data-en="Last session">Son çalışma</span></h3><div class="muted" id="homeLast">Henüz kayıt yok.</div></div>
+ </div>
+ <div class="spacer"></div>
+ <div class="card"><h3 data-tr="Hızlı başlat" data-en="Quick start">Hızlı başlat</h3><div class="row"><button class="primary" onclick="showPage('training')">WASD</button><button onclick="showPage('reflex')">Reflex</button><button onclick="showPage('aim')">3D Aim Trainer</button></div></div>
+</section>
+
+<section class="page" id="training">
+ <div class="heading"><h1 data-tr="WASD Antrenmanı" data-en="WASD Training">WASD Antrenmanı</h1><p data-tr="Gösterilen sıradaki tuşa bas. Yanlış tuşa bassan bile doğru tuşu bulup devam edebilirsin." data-en="Press the next key in the sequence. You can continue after a mistake.">Gösterilen sıradaki tuşa bas. Yanlış tuşa bassan bile doğru tuşu bulup devam edebilirsin.</p></div>
+ <div class="card">
+  <label class="small" data-tr="Antrenman dizisi (yalnızca W, A, S, D)" data-en="Training sequence (W, A, S, D only)">Antrenman dizisi (yalnızca W, A, S, D)</label>
+  <input id="sequenceInput" value="WASDWADDSAWD" autocomplete="off">
+  <div class="row" style="margin-top:10px">
+   <select id="trainingLength"><option value="12">12 tuş</option><option value="20" selected>20 tuş</option><option value="35">35 tuş</option><option value="50">50 tuş</option></select>
+   <button onclick="randomSequence()" data-tr="Rastgele dizi" data-en="Random sequence">Rastgele dizi</button>
+   <button class="primary" onclick="startTraining()" data-tr="Başlat" data-en="Start">Başlat</button>
+   <button class="danger" onclick="resetTraining()" data-tr="Sıfırla" data-en="Reset">Sıfırla</button>
+  </div>
+  <hr>
+  <div class="sequence" id="sequenceDisplay">Antrenmanı başlat.</div>
+  <div class="progress"><div id="trainingProgress"></div></div>
+  <div class="keyboard">
+   <div class="kkey w" id="keyW">W</div><div class="kkey a" id="keyA">A</div>
+   <div class="kkey s" id="keyS">S</div><div class="kkey d" id="keyD">D</div>
+  </div>
+  <div class="errorPanel" id="trainingError">
+   <div class="errorTitle" id="errorTitle">⚠ YANLIŞ TUŞ!</div>
+   <div class="errorContent">
+    <div><div class="small">Bastığın</div><div class="errorBubble" id="wrongKeyBubble">A</div></div>
+    <div><div class="small">Basman gereken</div><div class="expectedBubble" id="expectedKeyBubble">W</div></div>
+    <div class="errorInfo" id="errorInfo"></div>
+   </div>
+   <div class="errorHistory" id="errorHistory"></div>
+  </div>
+  <div class="grid three">
+   <div class="stat">Süre<b id="trainTime">0.00 sn</b></div>
+   <div class="stat">Hata<b id="trainErrors">0</b></div>
+   <div class="stat">Doğruluk<b id="trainAccuracy">%100</b></div>
+  </div>
+  <div class="spacer"></div><div class="coach" id="trainingCoach">Hazırsan başlayalım.</div>
+  <div class="result" id="trainingResult"><h2>✓ GÖREV TAMAMLANDI!</h2><div id="trainingResultText"></div><button class="primary" onclick="startTraining()">Tekrar dene</button></div>
+ </div>
+</section>
+
+<section class="page" id="reflex">
+ <div class="heading"><h1 data-tr="Refleks Testi" data-en="Reflex Test">Refleks Testi</h1><p data-tr="Ekranda W, A, S veya D harfi göründüğünde aynı tuşa olabildiğince hızlı bas." data-en="Press the matching W, A, S or D key as quickly as possible.">Ekranda W, A, S veya D harfi göründüğünde aynı tuşa olabildiğince hızlı bas.</p></div>
+ <div class="card">
+  <div class="sliderbox">
+   <div class="sliderhead"><b data-tr="Test zorluğu" data-en="Test difficulty">Test zorluğu</b><strong id="reflexDifficultyLabel">10 harf</strong></div>
+   <input type="range" id="reflexSlider" min="1" max="35" value="10">
+   <div class="sliderlabels"><span>1 · Kolay</span><span>18 · Zor</span><span>35 · Çok zor</span></div>
+   <hr>
+   <div class="grid">
+    <div class="stat">Toplam harf<b id="reflexCount">10</b></div>
+    <div class="stat">Harf ekranda kalır<b id="reflexDuration">1.90 sn</b></div>
+   </div>
+   <p class="small" id="reflexTotal"></p>
+   <p class="small" data-tr="Zorluk yükseldikçe daha fazla harf çıkar ve her harfi cevaplamak için daha az zamanın olur." data-en="Higher difficulty means more letters and less time to react.">Zorluk yükseldikçe daha fazla harf çıkar ve her harfi cevaplamak için daha az zamanın olur.</p>
+  </div>
+  <div class="modecenter">
+   <div class="muted" id="reflexStatus">Hazır olduğunda testi başlat.</div>
+   <div class="bigletter" id="reflexLetter">READY</div>
+   <div class="progress"><div id="reflexProgress"></div></div>
+   <button class="primary" id="reflexStart" onclick="startReflex()">Testi başlat</button>
+   <button onclick="resetReflex()">Sıfırla</button>
+  </div>
+  <div class="grid three">
+   <div class="stat">Doğru<b id="reflexCorrect">0</b></div>
+   <div class="stat">Hata / Kaçırma<b id="reflexWrong">0</b></div>
+   <div class="stat">Ortalama tepki<b id="reflexAverage">-</b></div>
+  </div>
+  <div class="result" id="reflexResult"><h2>TEST TAMAMLANDI</h2><div id="reflexResultText"></div></div>
+ </div>
+</section>
+
+<section class="page" id="aim">
+ <div class="heading"><h1>3D FPS Aim Trainer</h1><p data-tr="Silahınla hedefleri vur, hareket et ve atışlarını incele." data-en="Shoot targets, move around and review your shots.">Silahınla hedefleri vur, hareket et ve atışlarını incele.</p></div>
+ <div class="card">
+  <h3 data-tr="Hazır antrenmanlar" data-en="Training presets">Hazır antrenmanlar</h3>
+  <div class="grid three" id="presetGrid">
+   <button class="preset selected" data-preset="classic"><b>Classic</b><span class="small">Dengeli hedefler</span></button>
+   <button class="preset" data-preset="grid"><b>Gridshot</b><span class="small">Çoklu hedefler</span></button>
+   <button class="preset" data-preset="micro"><b>Microshot</b><span class="small">Küçük hedefler</span></button>
+   <button class="preset" data-preset="flick"><b>Flick</b><span class="small">Ani nişan değişimi</span></button>
+   <button class="preset" data-preset="tracking"><b>Tracking</b><span class="small">Hareketli hedefler</span></button>
+   <button class="preset" data-preset="custom"><b>Custom</b><span class="small">Kendi ayarların</span></button>
+  </div>
+
+  <div class="crosshair-settings">
+   <h3>🎯 Nişangah Ayarları / Crosshair Settings</h3>
+   <label class="checkline"><input type="checkbox" id="crosshairEnabled" checked> Nişangahı göster / Show crosshair</label>
+   <div class="crosshair-preview"><div class="preview-cross" id="crosshairPreview"><i></i></div></div>
+   <div class="grid">
+    <div><label class="small">Renk / Color</label><input type="color" id="crosshairColor" value="#ffffff"></div>
+    <div><label class="small">Boyut / Size</label><input type="range" id="crosshairSize" min="8" max="50" value="24"></div>
+    <div><label class="small">Kalınlık / Thickness</label><input type="range" id="crosshairThickness" min="1" max="6" value="2"></div>
+    <div><label class="small">Merkez noktası / Center dot</label><input type="range" id="crosshairDot" min="0" max="8" value="3"></div>
+   </div>
+   <div class="row" style="margin-top:12px">
+    <button onclick="crosshairPreset('valorant')">Valorant</button>
+    <button onclick="crosshairPreset('small')">Minimal</button>
+    <button onclick="crosshairPreset('large')">Büyük</button>
+    <button onclick="crosshairPreset('reset')">Varsayılan</button>
+   </div>
+  </div>
+
+  <hr><h3>Antrenman ayarları</h3>
+  <div class="grid three">
+   <div class="sliderbox"><div class="sliderhead"><label class="small">Hedef sayısı</label><strong id="aimCountLabel">10</strong></div><input id="aimCount" type="range" min="1" max="15" step="1" value="10"><div class="sliderlabels"><span>1</span><span>15</span></div></div>
+   <div><label class="small">Hedef boyutu</label><input id="aimSize" type="range" min="0.12" max="0.8" step="0.02" value="0.35"><div class="small" id="aimSizeLabel">Normal</div></div>
+   <div><label class="small">Hedef hareketi</label><select id="aimMovement"><option value="none">Sabit</option><option value="slow">Yavaş</option><option value="fast">Hızlı</option></select></div>
+   <div class="sliderbox"><div class="sliderhead"><label class="small">Oyun süresi</label><strong id="aimDurationLabel">60 sn</strong></div><input id="aimDuration" type="range" min="15" max="120" step="5" value="60"><div class="sliderlabels"><span>15 sn</span><span>120 sn</span></div></div>
+   <div><label class="small">Hedef rengi</label><div class="row" style="gap:10px;align-items:center"><input id="aimTargetColor" type="color" value="#ff405f" aria-label="Hedef rengi" style="max-width:76px"><span class="small">Yuvarlak hedeflerin rengini seç</span></div></div>
+   <div><label class="small">Hedef dayanıklılığı</label><select id="aimHealth"><option value="1">Tek vuruş</option><option value="2">2 vuruş</option><option value="3">3 vuruş</option></select></div>
+   <div><label class="small">Fare hassasiyeti</label><input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"><div class="small" id="sensitivityLabel">1x</div></div>
+  </div>
+  <hr>
+  <div class="aimhud">
+   <div class="huditem">VURULAN <b id="aimHits">0</b></div>
+   <div class="huditem">ISKA <b id="aimMisses">0</b></div>
+   <div class="huditem">İSABET <b id="aimAccuracy">%0</b></div>
+   <div class="huditem">SÜRE <b id="aimTime">60</b></div>
+   <div class="huditem">SKOR <b id="aimScore">0</b></div>
+  </div>
+  <div id="gameFrame">
+   <canvas id="gameCanvas"></canvas>
+   <div id="aimTopControls">
+    <div id="escHint">ESC — DURAKLAT · F — TAM EKRAN</div>
+    <button id="fullscreenBtn" onclick="toggleFullscreen()">⛶ TAM EKRAN</button>
+   </div>
+   <div id="crosshair"><div id="crossDot"></div></div>
+   <div id="hitmarker">✕</div>
+   <div id="gameOverlay">
+    <div class="overlayBox">
+     <h2 id="overlayTitle">3D AIM TRAINER</h2>
+     <p id="overlayText">Silahın hazır. Başlat düğmesine basarak antrenmana başla. Fare kilitlenecek.</p>
+     <div class="overlayButtons">
+      <button class="primary" id="overlayButton" onclick="beginAim()">OYUNA BAŞLA</button>
+      <button class="danger" id="overlayReset" onclick="resetAim()">SIFIRLA</button>
+     </div>
+     <p class="small">WASD: Hareket · Fare: Nişan · Sol tık: Ateş · F: Tam ekran · ESC: Duraklat</p>
+    </div>
+   </div>
+  </div>
+  <p class="small">A: Sola · D: Sağa · W: İleri · S: Geri. Sol tık ile ateş et. Iska atışlarında duvarda kırmızı X izi kalır.</p>
+  <div class="result" id="aimResult"><h2>ANTRENMAN TAMAMLANDI</h2><div id="aimResultText"></div><button class="primary" onclick="beginAim()">Tekrar oyna</button></div>
+ </div>
+ <div class="spacer"></div><div class="card"><h3>Aim Trainer önerisi</h3><div class="coach" id="aimAdvice">Antrenmanı tamamladığında öneri hazırlanacak.</div></div>
+</section>
+
+<section class="page" id="coach">
+ <div class="heading"><h1>Akıllı Antrenör</h1><p>WASD antrenmanlarındaki hata eğilimlerini analiz eder.</p></div>
+ <div class="card"><h3>Genel analiz</h3><div class="coach" id="coachAnalysis">Henüz yeterli veri yok.</div><hr><h3>Tuş performansı</h3><div id="keyAnalysis" class="muted">Henüz veri yok.</div></div>
+</section>
+
+<section class="page" id="admin">
+ <div class="heading"><h1>🔐 Yönetici Paneli</h1><p>Yerel kullanıcı yönetimi</p></div>
+ <div id="adminLock" class="card"><h3>Yönetici doğrulaması</h3><p class="small">Yönetici şifresini girerek devam et.</p><div class="admin-password-wrap" style="position:relative"><input id="adminPasswordInput" type="password" autocomplete="off" placeholder="Yönetici şifresi" aria-label="Yönetici şifresi" style="position:relative;z-index:2;background:transparent;color:transparent;caret-color:transparent;text-shadow:none" oninput="syncAdminPasswordMask()"><input id="adminPasswordMask" type="text" value="" placeholder="Yönetici şifresi" readonly aria-hidden="true" tabindex="-1" style="position:absolute;inset:0;z-index:1;pointer-events:none;text-align:left"></div><button class="primary" onclick="unlockAdmin()">Panele gir</button><div id="adminLoginMessage" class="small"></div></div>
+ <div id="adminContent" style="display:none"><div class="grid"><div class="stat">Kayıtlı kullanıcı<b id="adminUserCount">0</b></div><div class="stat">Kapsam<b>Bu site / bu tarayıcı</b></div></div><div class="spacer"></div><div class="card"><div class="row"><h3>👥 Kullanıcı yönetimi</h3><button onclick="renderAdminUsers()">Yenile</button></div><p class="small">Kullanıcı adıyla ara. Multi-account eşleştirmesi bu siteyi aynı tarayıcıda kullanan hesaplar arasında saklanır.</p><input id="adminUserSearch" type="search" placeholder="Kullanıcı adı ara..." oninput="renderAdminUsers()"><div id="adminUsers" style="margin-top:12px"></div><hr><button onclick="lockAdmin()">Yönetici kilidini kapat</button><button onclick="showPage('coach')">Antrenöre dön</button></div></div>
+</section>
+<section class="page" id="stats">
+ <div class="heading"><h1>Performans</h1></div>
+ <div class="grid three">
+  <div class="stat">WASD antrenman<b id="statSessions">0</b></div>
+  <div class="stat">Ortalama doğruluk<b id="statAccuracy">%0</b></div>
+  <div class="stat">En iyi aim skoru<b id="statAim">0</b></div>
+ </div>
+ <div class="spacer"></div><div class="card"><h3>Son antrenmanlar</h3><div id="historyList">Henüz kayıt yok.</div></div>
+ <div class="spacer"></div><div class="card"><h3>Tuş hata dağılımı</h3><div id="keyBars"></div></div>
+</section>
+
+<section class="page" id="settings">
+ <div class="heading"><h1>Ayarlar / Settings</h1></div>
+ <div class="card">
+  <h3>👤 Kişisel Aim profilleri</h3>
+  <p class="small">Aim Trainer ayarlarını kaydet, yükle veya sil. Profiller bu tarayıcıda saklanır.</p>
+  <div class="row"><input id="profileName" maxlength="32" placeholder="Profil adı"><button class="primary" onclick="saveAimProfile()">Profili kaydet</button></div>
+  <div class="row" style="margin-top:10px"><select id="profileSelect"><option value="">Profil seç</option></select><button onclick="loadAimProfile()">Yükle</button><button class="danger" onclick="deleteAimProfile()">Sil</button></div>
+  <hr>
+  <h3>🌐 Dil / Language</h3>
+  <select id="languageSelect">
+   <option value="tr">🇹🇷 Türkçe</option>
+   <option value="en">🇺🇸 EN — English</option>
+  </select>
+  <hr>
+  <h3>🎨 Tema Seçimi / Theme Selection</h3>
+  <p class="small">Temalar arayüzün renklerini, ışıklarını ve görünümünü değiştirir.</p>
+  <div class="theme-preview">
+   <button class="theme-option valorant" data-theme-choice="valorant" onclick="setThemeMode('valorant')"><b>VALORANT</b><span>Kırmızı · Competitive</span></button>
+   <button class="theme-option phantom" data-theme-choice="phantom" onclick="setThemeMode('phantom')"><b>PHANTOM</b><span>Mor · Neon</span></button>
+   <button class="theme-option matrix" data-theme-choice="matrix" onclick="setThemeMode('matrix')"><b>MATRIX</b><span>Yeşil · Terminal</span></button>
+   <button class="theme-option ice" data-theme-choice="ice" onclick="setThemeMode('ice')"><b>ICE</b><span>Mavi · Cold</span></button>
+  </div>
+  <hr>
+  <label class="checkline"><input type="checkbox" id="soundEnabled" checked> Sesleri etkinleştir / Enable sounds</label>
+  <hr><button onclick="clearAllData()">Tüm verileri sıfırla / Reset all data</button>
+ </div>
+</section>
+</main>
+</div>
+<div id="toast"></div>
+<div id="authGate"><div class="authCard"><div class="logo">KEYFLOW <span>COACH</span></div><h2 id="authTitle">Hesabına giriş yap</h2><p class="small">Hesabın bu tarayıcıda saklanır; başka cihazlara taşınmaz.</p><label class="small">Kullanıcı adı</label><input id="authUsername" maxlength="20" autocomplete="username" placeholder="Kullanıcı adın"><label class="small">Şifre</label><input id="authPassword" type="password" maxlength="100" autocomplete="current-password" placeholder="Şifren"><button class="primary" id="authSubmit" onclick="submitAuth()">Giriş yap</button><button id="authToggle" onclick="toggleAuthMode()">Hesap oluştur</button><div id="authMessage" class="small"></div></div></div>
+<script src="scripts.js"></script>
+</body>
+</html>
