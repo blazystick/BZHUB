@@ -171,6 +171,10 @@ body.theme-valorant button:hover{box-shadow:0 0 22px #ff465555}
 body.theme-phantom button:hover{box-shadow:0 0 22px #bd8cff55}
 body.theme-matrix button:hover{box-shadow:0 0 22px #39ff9155}
 body.theme-ice button:hover{box-shadow:0 0 22px #70eaff55}
+#authGate{position:fixed;inset:0;z-index:100;background:#050b13ed;display:none;place-items:center;padding:20px;backdrop-filter:blur(12px)}
+.authCard{width:min(430px,100%);background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:26px;box-shadow:0 25px 90px #0009;display:grid;gap:10px;animation:cardEnter .35s ease}.authCard h2{margin:12px 0 0}.authCard button{width:100%}#authMessage{min-height:18px;color:var(--orange)}
+.adminUser{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.adminUser>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){.adminUser{align-items:flex-start;flex-direction:column}.adminUser button{width:100%}}
 body.theme-transition *{transition:background-color .35s ease,border-color .35s ease,color .25s ease,box-shadow .35s ease!important}
 @keyframes pageEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes cardEnter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -369,9 +373,10 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
 
 <section class="page" id="coach">
  <div class="heading"><h1>Akıllı Antrenör</h1><p>WASD antrenmanlarındaki hata eğilimlerini analiz eder.</p></div>
- <div class="card"><h3>Genel analiz</h3><div class="coach" id="coachAnalysis">Henüz yeterli veri yok.</div><hr><h3>Tuş performansı</h3><div id="keyAnalysis" class="muted">Henüz veri yok.</div></div>
+ <div class="card"><h3>Genel analiz</h3><div class="coach" id="coachAnalysis">Henüz yeterli veri yok.</div><hr><h3>Tuş performansı</h3><div id="keyAnalysis" class="muted">Henüz veri yok.</div><hr><button onclick="logoutUser()">Oturumu kapat</button></div>
 </section>
 
+<section class="page" id="admin"><div class="heading"><h1>🔐 Yönetici Paneli</h1><p>Bu tarayıcıda oluşturulmuş hesaplar.</p></div><div class="grid"><div class="stat">Kayıtlı kullanıcı<b id="adminUserCount">0</b></div><div class="stat">Kapsam<b>Bu tarayıcı</b></div></div><div class="spacer"></div><div class="card"><div class="row"><h3>👥 Kullanıcılar</h3><button onclick="renderAdminUsers()">Yenile</button></div><div id="adminUsers"></div><hr><button onclick="showPage('coach')">Antrenöre dön</button></div></section>
 <section class="page" id="stats">
  <div class="heading"><h1>Performans</h1></div>
  <div class="grid three">
@@ -394,7 +399,7 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
   <h3>🌐 Dil / Language</h3>
   <select id="languageSelect">
    <option value="tr">🇹🇷 Türkçe</option>
-   <option value="en">🇬🇧 GB — English</option>
+   <option value="en">🇺🇸 EN — English</option>
   </select>
   <hr>
   <h3>🎨 Tema Seçimi / Theme Selection</h3>
@@ -413,9 +418,9 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
 </main>
 </div>
 <div id="toast"></div>
-
+<div id="authGate"><div class="authCard"><div class="logo">KEYFLOW <span>COACH</span></div><h2 id="authTitle">Hesabına giriş yap</h2><p class="small">Hesabın bu tarayıcıda saklanır; başka cihazlara taşınmaz.</p><label class="small">Kullanıcı adı</label><input id="authUsername" maxlength="20" autocomplete="username" placeholder="Kullanıcı adın"><label class="small">Şifre</label><input id="authPassword" type="password" maxlength="100" autocomplete="current-password" placeholder="Şifren"><button class="primary" id="authSubmit" onclick="submitAuth()">Giriş yap</button><button id="authToggle" onclick="toggleAuthMode()">Hesap oluştur</button><div id="authMessage" class="small"></div></div></div>
 <script>
-const STORE="keyflow_3d_v4";
+let STORE="keyflow_3d_v4";
 const defaults=()=>({
  xp:0,sessions:[],days:{},aimGames:[],
  keyErrors:{W:0,A:0,S:0,D:0},
@@ -459,11 +464,25 @@ const translations={
 function tr(key){return translations[lang][key]||key}
 const save=()=>{localStorage.setItem(STORE,JSON.stringify(data));renderAll()};
 function toast(s){$("toast").textContent=s;$("toast").style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").style.display="none",2200)}
+
+const ACCOUNT_STORE="keyflow_local_accounts_v1";
+let authMode="login",activeUsername="";
+function readAccounts(){try{return JSON.parse(localStorage.getItem(ACCOUNT_STORE)||"{}")}catch{return {}}}
+function writeAccounts(a){localStorage.setItem(ACCOUNT_STORE,JSON.stringify(a))}
+async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:120000,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function toggleAuthMode(){authMode=authMode==="login"?"register":"login";$("authTitle").textContent=authMode==="login"?"Hesabına giriş yap":"Yeni hesap oluştur";$("authSubmit").textContent=authMode==="login"?"Giriş yap":"Kayıt ol";$("authToggle").textContent=authMode==="login"?"Hesap oluştur":"Giriş ekranına dön";$("authPassword").value="";$("authMessage").textContent=""}
+function loadUserData(username){STORE="keyflow_user_"+username.toLowerCase();try{const old=JSON.parse(localStorage.getItem(STORE)||"{}");data={...defaults(),...old,settings:{...defaults().settings,...(old.settings||{})}}}catch{data=defaults()}data.keyErrors={...defaults().keyErrors,...(data.keyErrors||{})};activeUsername=username;$("authGate").style.display="none";loadSettings();renderAll();refreshCoach();refreshAimProfiles();updateAimLabels()}
+async function submitAuth(){const username=$("authUsername").value.trim(),password=$("authPassword").value,msg=$("authMessage");if(!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}if(password.length<6){msg.textContent="Şifre en az 6 karakter olmalı.";return}$("authSubmit").disabled=true;msg.textContent="Kontrol ediliyor...";try{const accounts=readAccounts(),id=username.toLowerCase();if(authMode==="register"){if(accounts[id]){msg.textContent="Bu kullanıcı adı zaten alınmış.";return}const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=[...salt].map(x=>x.toString(16).padStart(2,"0")).join("");accounts[id]={username:username,salt:saltText,passwordHash:await passwordHash(password,saltText),createdAt:new Date().toISOString(),lastLogin:null};writeAccounts(accounts)}else{const a=accounts[id];if(!a||a.passwordHash!==await passwordHash(password,a.salt)){msg.textContent="Kullanıcı adı veya şifre hatalı.";return}}accounts[id].lastLogin=new Date().toISOString();writeAccounts(accounts);loadUserData(accounts[id].username)}catch(err){msg.textContent="Güvenli şifreleme için HTTPS destekli tarayıcı gerekli."}finally{$("authSubmit").disabled=false}}
+function renderAdminUsers(){const list=Object.entries(readAccounts()),root=$("adminUsers");root.replaceChildren();$("adminUserCount").textContent=list.length;if(!list.length){root.textContent="Henüz hesap oluşturulmadı.";return}list.forEach(([id,a])=>{let st={sessions:0,xp:0};try{const d=JSON.parse(localStorage.getItem("keyflow_user_"+id)||"{}");st.sessions=(d.sessions||[]).length;st.xp=d.xp||0}catch{}const row=document.createElement("div");row.className="stat adminUser";const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),btn=document.createElement("button");name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.createdAt).toLocaleDateString()+" · Son giriş: "+(a.lastLogin?new Date(a.lastLogin).toLocaleString():"Henüz yok");stats.className="small";stats.textContent=st.sessions+" WASD antrenmanı · "+st.xp+" XP";btn.className="danger";btn.textContent="Hesabı sil";btn.onclick=()=>removeLocalUser(id);info.append(name,meta,stats);row.append(info,btn);root.append(row)})}
+function removeLocalUser(id){if(!confirm(id+" hesabı ve bu tarayıcıdaki verileri silinsin mi?"))return;const a=readAccounts();delete a[id];writeAccounts(a);localStorage.removeItem("keyflow_user_"+id);renderAdminUsers();toast("Yerel hesap silindi.")}
+function logoutUser(){if(!confirm("Oturumu kapatmak istiyor musun?"))return;activeUsername="";$("authGate").style.display="grid";$("authPassword").value="";$("authMessage").textContent="";authMode="register";toggleAuthMode()}
+
 function sound(bad=false){
  if(!data.settings.sound)return;
  try{let c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=bad?160:600;g.gain.value=.04;o.start();o.stop(c.currentTime+.07)}catch{}
 }
 function showPage(id){
+ if(id==="admin")renderAdminUsers();
  document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));
  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));
  if(id==="coach")refreshCoach();
@@ -981,6 +1000,8 @@ document.addEventListener("mousemove",e=>{
  camera.rotation.x-=e.movementY*.002*mouseSensitivity;
  camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x,-1.45,1.45);
 });
+let adminSequence="";
+document.addEventListener("keydown",e=>{if($("coach")?.classList.contains("active")&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key.length===1){adminSequence=(adminSequence+e.key.toLowerCase()).slice(-12);if(adminSequence==="blazy121yavuz"){adminSequence="";showPage("admin");toast("Yönetici paneli açıldı.")}}else if(e.key==="Escape")adminSequence=""});
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
  if(k==="f"&&gameActive&&!e.repeat){e.preventDefault();toggleFullscreen();return}
@@ -1070,6 +1091,7 @@ updateReflexSettings();
 renderAll();
 refreshCoach();
 loadSettings();
+$("authGate").style.display="grid";
 </script>
 </body>
 </html>
