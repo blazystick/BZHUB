@@ -31,7 +31,7 @@ const db = new Database(path.join(DATA_DIR, "keyflow.sqlite"));
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 db.pragma("secure_delete = ON");
-db.exec(\`
+db.exec(`
 CREATE TABLE IF NOT EXISTS users (
  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL, username_key TEXT NOT NULL UNIQUE,
  salt TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, last_login TEXT,
@@ -58,7 +58,8 @@ const q = {
  delSession: db.prepare("DELETE FROM sessions WHERE token_hash=?"),
  users: db.prepare("SELECT u.id,u.username,u.created_at,u.last_login,u.ban_until,u.ban_permanent,u.multi_accounts,d.data_json FROM users u LEFT JOIN user_data d ON d.user_id=u.id ORDER BY u.created_at DESC"),
  deleteUser: db.prepare("DELETE FROM users WHERE id=?"),
- ban: db.prepare("UPDATE users SET ban_until=?,ban_permanent=? WHERE id=?"),\n rename: db.prepare("UPDATE users SET username=?,username_key=? WHERE id=?"),
+ ban: db.prepare("UPDATE users SET ban_until=?,ban_permanent=? WHERE id=?"),
+ rename: db.prepare("UPDATE users SET username=?,username_key=? WHERE id=?"),
  multi: db.prepare("UPDATE users SET multi_accounts=? WHERE id=?")
 };
 const scrypt = (p,s) => new Promise((resolve,reject)=>crypto.scrypt(p,s,64,{N:1<<15,r:8,p:1,maxmem:64*1024*1024},(e,k)=>e?reject(e):resolve(k.toString("hex"))));
