@@ -104,7 +104,7 @@ main{min-width:0}
 .errorInfo strong{color:#fff}
 .errorInfo .red{color:#ff8295}
 .errorInfo .green{color:#67ffc0}
-.errorHistory{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.errorHistory{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;max-height:76px;overflow:auto;padding-right:4px}.errorInfo{font-size:13px}.errorChip{white-space:nowrap}
 .errorChip{padding:7px 11px;border-radius:8px;background:#401d2a;border:1px solid #a33b55;color:#ff9aaa;font-size:12px;animation:pop .25s}
 .errorPanel.good{background:linear-gradient(110deg,#102e27,#102a34);border-color:#50e3a4;box-shadow:0 0 20px #50e3a422}
 .errorPanel.good .errorTitle{color:#50e3a4}
@@ -557,7 +557,7 @@ function startTraining(){
  let seq=clean($("sequenceInput").value);if(!seq)return toast("Önce bir WASD dizisi gir.");
  clearInterval(trn.timer);
  trn={active:true,seq,pos:0,errors:0,presses:0,start:Date.now(),timer:null,errorList:[]};
- $("trainingResult").classList.remove("show");$("trainingError").classList.remove("show");
+ $("trainingResult").classList.remove("show");$("trainingError").classList.remove("show");$("errorHistory").replaceChildren();
  $("trainingCoach").textContent=tr("start");
  $("trainErrors").textContent="0";$("trainAccuracy").textContent="%100";
  renderSequence();
@@ -600,18 +600,34 @@ function valorantScenario(pressed,expected){
  <strong>${lang==="tr"?"Senin yaptığın:":"What you did:"}</strong> ${pressed} ${lang==="tr"?"tuşuna bastın.":"key pressed."}<br>
  <strong>${lang==="tr"?"Yapman gereken:":"What you should do:"}</strong> ${expected} ${lang==="tr"?"tuşuna basmalıydın.":"was the expected key."}`;
 }
+function difficultyAdvice(expected){
+ const previous=trn.seq[trn.pos-1],next=trn.seq[trn.pos+1];
+ const opposite={W:"S",S:"W",A:"D",D:"A"};
+ if(previous&&opposite[previous]===expected)return lang==="tr"?"Ters yöne geçiş: önce önceki tuşu bırak, ardından bu tuşa kısa ve net bas.":"Opposite-direction switch: release the previous key, then tap this key cleanly.";
+ if(previous===expected)return lang==="tr"?"Ardışık aynı tuş: tuşu basılı tutmak yerine kısa dokunuşlar yap.":"Repeated key: use separate short taps instead of holding it down.";
+ if(next&&next!==expected)return lang==="tr"?"Sonraki tuşa geçmeden önce bu tuşu tamamen bırak; hareketleri tek tek yap.":"Release this key fully before moving to the next one; separate the inputs.";
+ return lang==="tr"?"Tuşun konumuna odaklan ve gereğinden uzun basma.":"Focus on the key position and avoid holding it longer than needed.";
+}
 function showTrainingError(pressed,expected,good=false){
  const panel=$("trainingError");
+ if(good&&trn.errorList.length){
+  $("trainingCoach").textContent=tr("correctAdvice");
+  return;
+ }
  panel.classList.toggle("good",good);panel.classList.add("show");
  $("errorTitle").textContent=good?"✓ "+tr("correct"):"⚠ "+tr("wrong");
  $("wrongKeyBubble").textContent=pressed;$("expectedKeyBubble").textContent=expected;
  $("wrongKeyBubble").style.background=good?"#50e3a4":"#ff405f";
  $("wrongKeyBubble").style.color=good?"#061c15":"white";
  $("errorInfo").innerHTML=good?
- `<strong class="green">${tr("correctAdvice")}</strong>`:valorantScenario(pressed,expected);
+ `<strong class="green">${tr("correctAdvice")}</strong>`:
+ `${valorantScenario(pressed,expected)}<br><br><strong class="green">${lang==="tr"?"Düzeltme:":"Correction:"}</strong> ${difficultyAdvice(expected)}`;
  if(!good){
-  trn.errorList.unshift(`${pressed} → ${expected}`);
-  $("errorHistory").innerHTML=trn.errorList.slice(0,4).map(x=>`<span class="errorChip">${x}</span>`).join("");
+  trn.errorList.unshift({pressed,expected});
+  if(trn.errorList.length>60)trn.errorList.length=60;
+  const counts={};trn.errorList.forEach(item=>{const key=item.pressed+" → "+item.expected;counts[key]=(counts[key]||0)+1});
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  $("errorHistory").innerHTML=top.map(([label,count])=>`<span class="errorChip">${label} · ${count}×</span>`).join("")+(trn.errorList.length>3?`<span class="errorChip">+${trn.errorList.length-3} ${lang==="tr"?"diğer hata":"more errors"}</span>`:"");
  }
 }
 function trainingKey(k){
