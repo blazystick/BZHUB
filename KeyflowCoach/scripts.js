@@ -82,7 +82,7 @@ async function loadUserData(username){
 }
 async function submitAuth(){
  const username=$("authUsername").value.trim(),email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMessage");
- if(!email||!/^\\S+@\\S+\\.\\S+$/.test(email)){msg.textContent="Geçerli bir e-posta adresi gir.";return}
+ if(!email||!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Geçerli bir e-posta adresi gir.";return}
  if(password.length<10){msg.textContent="Şifre en az 10 karakter olmalı.";return}
  if(authMode==="register"&&!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}
  $("authSubmit").disabled=true;msg.textContent="Bağlanılıyor...";
@@ -102,7 +102,12 @@ async function submitAuth(){
  finally{$("authSubmit").disabled=false}
 }
 async function logoutUser(){
- clearTimeout(saveTimer);await supabaseClient.auth.signOut();
+ if(saveTimer&&currentUser){
+  clearTimeout(saveTimer);saveTimer=null;
+  const {error}=await supabaseClient.from("user_data").upsert({user_id:currentUser.id,data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(error)toast("Son veriler kaydedilemedi: "+error.message);
+ }
+ await supabaseClient.auth.signOut();
  currentUser=null;currentProfile=null;activeUsername="";
  $("authPassword").value="";$("authGate").style.display="grid";toast("Oturum kapatıldı.");
 }
