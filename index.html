@@ -381,7 +381,7 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
 <section class="page" id="admin">
  <div class="heading"><h1>🔐 Yönetici Paneli</h1><p>Yerel kullanıcı yönetimi</p></div>
  <div id="adminLock" class="card"><h3>Yönetici doğrulaması</h3><p class="small">Yönetici şifresini girerek devam et.</p><input id="adminPasswordInput" type="password" autocomplete="off" placeholder="Yönetici şifresi"><button class="primary" onclick="unlockAdmin()">Panele gir</button><div id="adminLoginMessage" class="small"></div></div>
- <div id="adminContent" style="display:none"><div class="grid"><div class="stat">Kayıtlı kullanıcı<b id="adminUserCount">0</b></div><div class="stat">Kapsam<b>Bu tarayıcı</b></div></div><div class="spacer"></div><div class="card"><div class="row"><h3>👥 Kullanıcı yönetimi</h3><button onclick="renderAdminUsers()">Yenile</button></div><p class="small">Ban süresi, kullanıcı adı ve hesap işlemleri.</p><div id="adminUsers"></div><hr><button onclick="lockAdmin()">Yönetici kilidini kapat</button><button onclick="showPage('coach')">Antrenöre dön</button></div></div>
+ <div id="adminContent" style="display:none"><div class="grid"><div class="stat">Kayıtlı kullanıcı<b id="adminUserCount">0</b></div><div class="stat">Kapsam<b>Bu site / bu tarayıcı</b></div></div><div class="spacer"></div><div class="card"><div class="row"><h3>👥 Kullanıcı yönetimi</h3><button onclick="renderAdminUsers()">Yenile</button></div><p class="small">Kullanıcı adıyla ara. Multi-account eşleştirmesi bu siteyi aynı tarayıcıda kullanan hesaplar arasında saklanır.</p><input id="adminUserSearch" type="search" placeholder="Kullanıcı adı ara..." oninput="renderAdminUsers()"><div id="adminUsers" style="margin-top:12px"></div><hr><button onclick="lockAdmin()">Yönetici kilidini kapat</button><button onclick="showPage('coach')">Antrenöre dön</button></div></div>
 </section>
 <section class="page" id="stats">
  <div class="heading"><h1>Performans</h1></div>
@@ -478,7 +478,7 @@ function writeAccounts(a){localStorage.setItem(ACCOUNT_STORE,JSON.stringify(a))}
 async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:120000,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function toggleAuthMode(){authMode=authMode==="login"?"register":"login";$("authTitle").textContent=authMode==="login"?"Hesabına giriş yap":"Yeni hesap oluştur";$("authSubmit").textContent=authMode==="login"?"Giriş yap":"Kayıt ol";$("authToggle").textContent=authMode==="login"?"Hesap oluştur":"Giriş ekranına dön";$("authPassword").value="";$("authMessage").textContent=""}
 function loadUserData(username){STORE="keyflow_user_"+username.toLowerCase();try{const old=JSON.parse(localStorage.getItem(STORE)||"{}");data={...defaults(),...old,settings:{...defaults().settings,...(old.settings||{})}}}catch{data=defaults()}data.keyErrors={...defaults().keyErrors,...(data.keyErrors||{})};activeUsername=username;$("authGate").style.display="none";loadSettings();renderAll();refreshCoach();refreshAimProfiles();updateAimLabels()}
-async function submitAuth(){const username=$("authUsername").value.trim(),password=$("authPassword").value,msg=$("authMessage");if(!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}if(password.length<6){msg.textContent="Şifre en az 6 karakter olmalı.";return}$("authSubmit").disabled=true;msg.textContent="Kontrol ediliyor...";try{const accounts=readAccounts(),id=username.toLowerCase();if(authMode==="register"){if(accounts[id]){msg.textContent="Bu kullanıcı adı zaten alınmış.";return}const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=[...salt].map(x=>x.toString(16).padStart(2,"0")).join("");accounts[id]={username:username,salt:saltText,passwordHash:await passwordHash(password,saltText),createdAt:new Date().toISOString(),lastLogin:null,banUntil:null,banPermanent:false};writeAccounts(accounts)}else{const a=accounts[id];if(!a||a.passwordHash!==await passwordHash(password,a.salt)){msg.textContent="Kullanıcı adı veya şifre hatalı.";return}if(a.banPermanent||(a.banUntil&&Date.now()<a.banUntil)){msg.textContent="Bu hesap yasaklandı."+(a.banPermanent?" Süresiz ban.":" Ban bitişi: "+new Date(a.banUntil).toLocaleString());return}if(a.banUntil&&Date.now()>=a.banUntil){a.banUntil=null;writeAccounts(accounts)}}accounts[id].lastLogin=new Date().toISOString();writeAccounts(accounts);loadUserData(accounts[id].username)}catch(err){msg.textContent="Güvenli şifreleme için HTTPS destekli tarayıcı gerekli."}finally{$("authSubmit").disabled=false}}
+async function submitAuth(){const username=$("authUsername").value.trim(),password=$("authPassword").value,msg=$("authMessage");if(!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}if(password.length<6){msg.textContent="Şifre en az 6 karakter olmalı.";return}$("authSubmit").disabled=true;msg.textContent="Kontrol ediliyor...";try{const accounts=readAccounts(),id=username.toLowerCase();if(authMode==="register"){if(accounts[id]){msg.textContent="Bu kullanıcı adı zaten alınmış.";return}const salt=crypto.getRandomValues(new Uint8Array(16)),saltText=[...salt].map(x=>x.toString(16).padStart(2,"0")).join("");accounts[id]={username:username,salt:saltText,passwordHash:await passwordHash(password,saltText),createdAt:new Date().toISOString(),lastLogin:null,banUntil:null,banPermanent:false,multiAccounts:[]};writeAccounts(accounts)}else{const a=accounts[id];if(!a||a.passwordHash!==await passwordHash(password,a.salt)){msg.textContent="Kullanıcı adı veya şifre hatalı.";return}if(a.banPermanent||(a.banUntil&&Date.now()<a.banUntil)){msg.textContent="Bu hesap yasaklandı."+(a.banPermanent?" Süresiz ban.":" Ban bitişi: "+new Date(a.banUntil).toLocaleString());return}if(a.banUntil&&Date.now()>=a.banUntil){a.banUntil=null;writeAccounts(accounts)}}accounts[id].lastLogin=new Date().toISOString();writeAccounts(accounts);loadUserData(accounts[id].username)}catch(err){msg.textContent="Güvenli şifreleme için HTTPS destekli tarayıcı gerekli."}finally{$("authSubmit").disabled=false}}
 let adminUnlocked=false;
 async function unlockAdmin(){const hash=await passwordHash($("adminPasswordInput").value,"keyflow-admin-panel-v1");if(hash!=="1f4411200526976fb4f05698eb86b208ae81a7d33487a3b3a2b0b01d4dca381b"){$("adminLoginMessage").textContent="Yönetici şifresi yanlış.";return}adminUnlocked=true;$("adminLock").style.display="none";$("adminContent").style.display="block";$("adminPasswordInput").value="";renderAdminUsers()}
 function lockAdmin(){adminUnlocked=false;$("adminLock").style.display="block";$("adminContent").style.display="none";$("adminPasswordInput").value=""}
@@ -499,7 +499,53 @@ function removeLocalUser(id){
  toast("Kullanıcı hesabı silindi.");
 }
 function renameLocalUser(id){const accounts=readAccounts(),a=accounts[id];if(!a)return;const next=prompt("Yeni kullanıcı adı:",a.username);if(next===null)return;const name=next.trim(),newId=name.toLowerCase();if(!/^[a-zA-Z0-9_]{3,20}$/.test(name)){alert("Kullanıcı adı 3-20 karakter olmalı.");return}if(newId!==id&&accounts[newId]){alert("Bu kullanıcı adı zaten kullanılıyor.");return}if(newId!==id){const oldKey="keyflow_user_"+id,newKey="keyflow_user_"+newId,stored=localStorage.getItem(oldKey);if(stored!==null)localStorage.setItem(newKey,stored);localStorage.removeItem(oldKey);delete accounts[id]}a.username=name;accounts[newId]=a;writeAccounts(accounts);if(activeUsername.toLowerCase()===id){activeUsername=name;STORE="keyflow_user_"+newId}renderAdminUsers();toast("Kullanıcı adı değiştirildi.")}
-function renderAdminUsers(){const list=Object.entries(readAccounts()),root=$("adminUsers");root.replaceChildren();$("adminUserCount").textContent=list.length;if(!list.length){root.textContent="Henüz hesap oluşturulmadı.";return}list.forEach(([id,a])=>{let st={sessions:0,xp:0};try{const d=JSON.parse(localStorage.getItem("keyflow_user_"+id)||"{}");st.sessions=(d.sessions||[]).length;st.xp=d.xp||0}catch{}const row=document.createElement("div");row.className="stat adminUser";const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.createdAt).toLocaleDateString()+" · Son giriş: "+(a.lastLogin?new Date(a.lastLogin).toLocaleString():"Henüz yok");stats.className="small";stats.textContent=st.sessions+" WASD antrenmanı · "+st.xp+" XP";status.className="small";status.textContent=a.banPermanent?"DURUM: SÜRESİZ BAN":a.banUntil&&Date.now()<a.banUntil?"Ban bitişi: "+new Date(a.banUntil).toLocaleString():"Durum: Aktif";const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=()=>renameLocalUser(id);const select=document.createElement("select");[["86400","1 gün"],["604800","7 gün"],["2592000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=()=>banLocalUser(id,select.value);const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=()=>unbanLocalUser(id);const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=()=>removeLocalUser(id);info.append(name,meta,stats,status);actions.className="row";actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row)})}
+function linkMultiAccount(id,otherId){
+ const accounts=readAccounts();if(!accounts[id]||!accounts[otherId]||id===otherId)return;
+ accounts[id].multiAccounts=Array.isArray(accounts[id].multiAccounts)?accounts[id].multiAccounts:[];
+ accounts[otherId].multiAccounts=Array.isArray(accounts[otherId].multiAccounts)?accounts[otherId].multiAccounts:[];
+ if(!accounts[id].multiAccounts.includes(otherId))accounts[id].multiAccounts.push(otherId);
+ if(!accounts[otherId].multiAccounts.includes(id))accounts[otherId].multiAccounts.push(id);
+ writeAccounts(accounts);renderAdminUsers();toast("Multi-account bağlantısı eklendi.");
+}
+function unlinkMultiAccount(id,otherId){
+ const accounts=readAccounts();if(!accounts[id]||!accounts[otherId])return;
+ accounts[id].multiAccounts=(accounts[id].multiAccounts||[]).filter(x=>x!==otherId);
+ accounts[otherId].multiAccounts=(accounts[otherId].multiAccounts||[]).filter(x=>x!==id);
+ writeAccounts(accounts);renderAdminUsers();toast("Multi-account bağlantısı kaldırıldı.");
+}
+function renderAdminUsers(){
+ const all=Object.entries(readAccounts()),root=$("adminUsers"),query=($("adminUserSearch")?.value||"").trim().toLowerCase();
+ root.replaceChildren();$("adminUserCount").textContent=all.length;
+ const list=all.filter(([id,a])=>id.includes(query)||(a.username||"").toLowerCase().includes(query));
+ if(!list.length){root.textContent=query?"Aramayla eşleşen kullanıcı bulunamadı.":"Henüz hesap oluşturulmadı.";return}
+ list.forEach(([id,a])=>{
+  let st={sessions:0,xp:0};try{const d=JSON.parse(localStorage.getItem("keyflow_user_"+id)||"{}");st.sessions=(d.sessions||[]).length;st.xp=d.xp||0}catch{}
+  const row=document.createElement("div");row.className="stat adminUser";
+  const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");
+  name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.createdAt).toLocaleDateString()+" · Son giriş: "+(a.lastLogin?new Date(a.lastLogin).toLocaleString():"Henüz yok");
+  stats.className="small";stats.textContent=st.sessions+" WASD antrenmanı · "+st.xp+" XP";
+  status.className="small";status.textContent=a.banPermanent?"DURUM: SÜRESİZ BAN":a.banUntil&&Date.now()<a.banUntil?"Ban bitişi: "+new Date(a.banUntil).toLocaleString():"Durum: Aktif";
+  info.append(name,meta,stats,status);
+  const linked=(a.multiAccounts||[]).filter(other=>all.some(([key])=>key===other));
+  if(linked.length){
+   const warning=document.createElement("div");warning.style.cssText="color:#ff647c;font-weight:800;font-size:13px;margin-top:8px";
+   warning.textContent="⚠ BU HESABIN MULTI-ACCOUNT HESAPLARI: "+linked.map(other=>all.find(([key])=>key===other)?.[1]?.username||other).join(", ");
+   info.append(warning);
+  }
+  const linkRow=document.createElement("div");linkRow.className="row";linkRow.style.marginTop="8px";
+  const pick=document.createElement("select");const empty=document.createElement("option");empty.value="";empty.textContent="Multi-account bağla...";pick.append(empty);
+  all.filter(([other])=>other!==id&&!linked.includes(other)).forEach(([other,oa])=>{const o=document.createElement("option");o.value=other;o.textContent=oa.username;pick.append(o)});
+  const linkBtn=document.createElement("button");linkBtn.textContent="Hesap bağla";linkBtn.onclick=()=>{if(pick.value)linkMultiAccount(id,pick.value)};
+  linkRow.append(pick,linkBtn);info.append(linkRow);
+  if(linked.length){const unlinkRow=document.createElement("div");unlinkRow.className="row";const unlinkPick=document.createElement("select");linked.forEach(other=>{const o=document.createElement("option");o.value=other;o.textContent=all.find(([key])=>key===other)?.[1]?.username||other;unlinkPick.append(o)});const unlinkBtn=document.createElement("button");unlinkBtn.textContent="Bağlantıyı kaldır";unlinkBtn.onclick=()=>unlinkMultiAccount(id,unlinkPick.value);unlinkRow.append(unlinkPick,unlinkBtn);info.append(unlinkRow)}
+  const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=()=>renameLocalUser(id);
+  const select=document.createElement("select");[["86400","1 gün"],["604800","7 gün"],["2592000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});
+  const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=()=>banLocalUser(id,select.value);
+  const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=()=>unbanLocalUser(id);
+  const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=()=>removeLocalUser(id);
+  actions.className="row";actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row);
+ });
+}
 function sound(bad=false){
  if(!data.settings.sound)return;
  try{let c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=bad?160:600;g.gain.value=.04;o.start();o.stop(c.currentTime+.07)}catch{}
@@ -533,19 +579,45 @@ function setThemeMode(name){
 }
 
 /* DİL */
+const fullTranslations={
+ "Kontrol Merkezi":"Control Center","Antrenmanlarını ve gelişimini takip et.":"Track your training and progress.",
+ "Toplam antrenman":"Total sessions","Ortalama doğruluk":"Average accuracy","Toplam XP":"Total XP",
+ "Antrenörün":"Your coach","İlk antrenmanını tamamla.":"Complete your first training session.",
+ "Son çalışma":"Last session","Henüz kayıt yok.":"No records yet.","Hızlı başlat":"Quick start",
+ "Genel Bakış":"Dashboard","WASD Antrenman":"WASD Training","Refleks Testi":"Reflex Test",
+ "Antrenör":"Coach","Performans":"Performance","Ayarlar":"Settings","Oturumu kapat":"Log out",
+ "Başlat":"Start","Sıfırla":"Reset","Rastgele dizi":"Random sequence","Yükle":"Load","Sil":"Delete",
+ "Profili kaydet":"Save profile","Profil seç":"Select profile","Profil adı":"Profile name",
+ "Kullanıcı adı":"Username","Şifre":"Password","Giriş yap":"Log in","Hesap oluştur":"Create account",
+ "Yönetici Paneli":"Admin Panel","Yönetici doğrulaması":"Admin verification","Yönetici şifresi":"Admin password",
+ "Panele gir":"Enter panel","Kullanıcı yönetimi":"User management","Yenile":"Refresh",
+ "Ban süresi, kullanıcı adı ve hesap işlemleri.":"Manage bans, usernames and accounts.",
+ "Adını değiştir":"Rename","Banla":"Ban","Banı kaldır":"Unban","Hesabı sil":"Delete account",
+ "1 gün":"1 day","7 gün":"7 days","30 gün":"30 days","Süresiz":"Permanent",
+ "Tüm verileri sıfırla / Reset all data":"Reset all data","Sesleri etkinleştir / Enable sounds":"Enable sounds",
+ "Dil / Language":"Language","Tema Seçimi / Theme Selection":"Theme selection",
+ "Temalar arayüzün renklerini, ışıklarını ve görünümünü değiştir.":"Themes change the interface colors, lighting and appearance.",
+ "Son antrenmanlar":"Recent sessions","Tuş hata dağılımı":"Key error distribution",
+ "WASD antrenman":"WASD sessions","Ortalama doğruluk":"Average accuracy","En iyi aim skoru":"Best aim score",
+ "Kapsam":"Scope","Bu tarayıcı":"This browser","Antrenöre dön":"Back to coach",
+ "Kişisel Aim profilleri":"Personal Aim profiles","Aim Trainer ayarlarını kaydet, yükle veya sil. Profiller bu tarayıcıda saklanır.":"Save, load or delete Aim Trainer settings. Profiles are stored in this browser."
+};
+function translateWholeSite(){
+ const dict=fullTranslations;
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(node=>{const raw=node.nodeValue,trim=raw.trim();if(dict[trim])node.nodeValue=raw.replace(trim,dict[trim])});
+ document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{if(dict[el.placeholder])el.placeholder=dict[el.placeholder]});
+ document.querySelectorAll("option").forEach(el=>{if(dict[el.textContent.trim()])el.textContent=dict[el.textContent.trim()]});
+ document.querySelectorAll("[data-tr][data-en]").forEach(el=>{el.textContent=el.dataset[lang]});
+}
 function setLanguage(language){
- lang=language==="en"?"en":"tr";
- data.settings.language=lang;
- document.documentElement.lang=lang;
- document.querySelectorAll("[data-page]").forEach(b=>{
-  b.textContent=tr(b.dataset.page);
- });
- document.querySelectorAll("[data-tr][data-en]").forEach(el=>{
-  el.textContent=el.dataset[lang];
- });
+ lang=language==="en"?"en":"tr";data.settings.language=lang;document.documentElement.lang=lang;
+ document.querySelectorAll("[data-page]").forEach(b=>{b.textContent=tr(b.dataset.page)});
+ if(lang==="en")translateWholeSite();
+ else location.reload();
  $("languageSelect").value=lang;
- $("trainingCoach").textContent=tr("ready");
- $("reflexStatus").textContent=tr("reflexReady");
+ $("trainingCoach").textContent=tr("ready");$("reflexStatus").textContent=tr("reflexReady");
  localStorage.setItem(STORE,JSON.stringify(data));
 }
 $("languageSelect").addEventListener("change",e=>setLanguage(e.target.value));
