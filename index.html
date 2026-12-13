@@ -1210,6 +1210,7 @@ renderAll();
 refreshCoach();
 loadSettings();
 $("authGate").style.display="grid";
+(async()=>{try{const response=await fetch("/api/me",{credentials:"same-origin"});if(response.ok){const me=await response.json();await loadUserData(me.username)}}catch{}})();
 </script>
 </body>
 </html>
