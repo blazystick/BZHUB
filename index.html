@@ -602,20 +602,31 @@ const fullTranslations={
  "Kapsam":"Scope","Bu tarayıcı":"This browser","Antrenöre dön":"Back to coach",
  "Kişisel Aim profilleri":"Personal Aim profiles","Aim Trainer ayarlarını kaydet, yükle veya sil. Profiller bu tarayıcıda saklanır.":"Save, load or delete Aim Trainer settings. Profiles are stored in this browser."
 };
+const originalTextNodes=new WeakMap(),originalPlaceholders=new WeakMap(),originalOptions=new WeakMap();
 function translateWholeSite(){
- const dict=fullTranslations;
- const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
- const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
- nodes.forEach(node=>{const raw=node.nodeValue,trim=raw.trim();if(dict[trim])node.nodeValue=raw.replace(trim,dict[trim])});
- document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{if(dict[el.placeholder])el.placeholder=dict[el.placeholder]});
- document.querySelectorAll("option").forEach(el=>{if(dict[el.textContent.trim()])el.textContent=dict[el.textContent.trim()]});
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nodes=[];
+ while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(node=>{
+  if(!originalTextNodes.has(node))originalTextNodes.set(node,node.nodeValue);
+  const original=originalTextNodes.get(node),trim=original.trim();
+  if(!trim)return;
+  const translated=lang==="en"?(fullTranslations[trim]||trim):trim;
+  node.nodeValue=original.replace(trim,translated);
+ });
+ document.querySelectorAll("input[placeholder],textarea[placeholder]").forEach(el=>{
+  if(!originalPlaceholders.has(el))originalPlaceholders.set(el,el.placeholder);
+  const original=originalPlaceholders.get(el);el.placeholder=lang==="en"?(fullTranslations[original]||original):original;
+ });
+ document.querySelectorAll("option").forEach(el=>{
+  if(!originalOptions.has(el))originalOptions.set(el,el.textContent);
+  const original=originalOptions.get(el).trim();el.textContent=lang==="en"?(fullTranslations[original]||original):original;
+ });
  document.querySelectorAll("[data-tr][data-en]").forEach(el=>{el.textContent=el.dataset[lang]});
 }
 function setLanguage(language){
  lang=language==="en"?"en":"tr";data.settings.language=lang;document.documentElement.lang=lang;
  document.querySelectorAll("[data-page]").forEach(b=>{b.textContent=tr(b.dataset.page)});
- if(lang==="en")translateWholeSite();
- else location.reload();
+ translateWholeSite();
  $("languageSelect").value=lang;
  $("trainingCoach").textContent=tr("ready");$("reflexStatus").textContent=tr("reflexReady");
  localStorage.setItem(STORE,JSON.stringify(data));
