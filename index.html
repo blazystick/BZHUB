@@ -329,6 +329,7 @@ hr{border:0;border-top:1px solid var(--border);margin:17px 0}
    <div><label class="small">Hedef boyutu</label><input id="aimSize" type="range" min="0.12" max="0.8" step="0.02" value="0.35"><div class="small" id="aimSizeLabel">Normal</div></div>
    <div><label class="small">Hedef hareketi</label><select id="aimMovement"><option value="none">Sabit</option><option value="slow">Yavaş</option><option value="fast">Hızlı</option></select></div>
    <div class="sliderbox"><div class="sliderhead"><label class="small">Oyun süresi</label><strong id="aimDurationLabel">60 sn</strong></div><input id="aimDuration" type="range" min="15" max="120" step="5" value="60"><div class="sliderlabels"><span>15 sn</span><span>120 sn</span></div></div>
+   <div><label class="small">Hedef rengi</label><div class="row" style="gap:10px;align-items:center"><input id="aimTargetColor" type="color" value="#ff405f" aria-label="Hedef rengi" style="max-width:76px"><span class="small">Yuvarlak hedeflerin rengini seç</span></div></div>
    <div><label class="small">Hedef dayanıklılığı</label><select id="aimHealth"><option value="1">Tek vuruş</option><option value="2">2 vuruş</option><option value="3">3 vuruş</option></select></div>
    <div><label class="small">Fare hassasiyeti</label><input id="sensitivity" type="range" min="0.5" max="3" step="0.1" value="1"><div class="small" id="sensitivityLabel">1x</div></div>
   </div>
@@ -418,7 +419,7 @@ const STORE="keyflow_3d_v4";
 const defaults=()=>({
  xp:0,sessions:[],days:{},aimGames:[],
  keyErrors:{W:0,A:0,S:0,D:0},
- settings:{color:"#38d9ff",sound:true,theme:"valorant",language:"en",profiles:{},
+ settings:{color:"#38d9ff",sound:true,theme:"valorant",language:"en",aimTargetColor:"#ff405f",profiles:{},
  crosshair:{enabled:true,color:"#ffffff",size:24,thickness:2,dot:3}}
 });
 let data;
@@ -797,7 +798,7 @@ function resize3D(){
 }
 function createTarget(){
  const size=+$("aimSize").value;
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,24,18),new THREE.MeshStandardMaterial({color:0xff405f,emissive:0x6c071d,emissiveIntensity:.6,roughness:.3,metalness:.1}));
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(size,24,18),new THREE.MeshStandardMaterial({color:$("aimTargetColor").value,emissive:new THREE.Color($("aimTargetColor").value).multiplyScalar(.22),emissiveIntensity:.6,roughness:.3,metalness:.1}));
  let x=0,y=0,z=0,valid=false;
  for(let attempt=0;attempt<2500;attempt++){
   x=(Math.random()-.5)*27;y=1.5+Math.random()*5;z=-5-Math.random()*17;
@@ -809,6 +810,13 @@ function createTarget(){
  mesh.userData={health:+$("aimHealth").value,baseX:x,baseY:y,baseZ:z,phase:Math.random()*6.28,speed:.7+Math.random()*1.2};
  scene.add(mesh);targets.push(mesh);
 }
+function updateAimTargetColor(){
+ const color=$("aimTargetColor").value;data.settings.aimTargetColor=color;
+ const base=new THREE.Color(color);
+ targets.forEach(t=>{t.material.color.copy(base);t.material.emissive.copy(base).multiplyScalar(.22)});
+ localStorage.setItem(STORE,JSON.stringify(data));
+}
+$("aimTargetColor").addEventListener("input",updateAimTargetColor);
 function clearTargets(){targets.forEach(t=>{scene.remove(t);t.geometry.dispose();t.material.dispose()});targets=[]}
 function clearMarks(){
  impactMarks.forEach(m=>{scene.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})});impactMarks=[];
@@ -1016,7 +1024,7 @@ function renderAll(){
  $("soundEnabled").checked=data.settings.sound;renderStats();
 }
 $("soundEnabled").addEventListener("change",()=>{data.settings.sound=$("soundEnabled").checked;save()});
-function getAimProfile(){return {count:+$("aimCount").value,size:+$("aimSize").value,movement:$("aimMovement").value,duration:+$("aimDuration").value,health:+$("aimHealth").value,sensitivity:+$("sensitivity").value,crosshair:{enabled:$("crosshairEnabled").checked,color:$("crosshairColor").value,size:+$("crosshairSize").value,thickness:+$("crosshairThickness").value,dot:+$("crosshairDot").value}}}
+function getAimProfile(){return {count:+$("aimCount").value,size:+$("aimSize").value,movement:$("aimMovement").value,duration:+$("aimDuration").value,health:+$("aimHealth").value,sensitivity:+$("sensitivity").value,targetColor:$("aimTargetColor").value,crosshair:{enabled:$("crosshairEnabled").checked,color:$("crosshairColor").value,size:+$("crosshairSize").value,thickness:+$("crosshairThickness").value,dot:+$("crosshairDot").value}}}
 function refreshAimProfiles(){
  const select=$("profileSelect"),current=select.value;select.replaceChildren(new Option("Profil seç",""));
  const profiles=data.settings.profiles||{};
@@ -1029,7 +1037,7 @@ function saveAimProfile(){
 }
 function loadAimProfile(){
  const name=$("profileSelect").value,p=data.settings.profiles?.[name];if(!p)return toast("Bir profil seç.");
- $("aimCount").value=Math.min(15,Math.max(1,p.count||10));$("aimSize").value=p.size||.35;$("aimMovement").value=p.movement||"none";$("aimDuration").value=Math.min(120,Math.max(15,p.duration||60));$("aimHealth").value=p.health||1;$("sensitivity").value=p.sensitivity||1;
+ $("aimCount").value=Math.min(15,Math.max(1,p.count||10));$("aimSize").value=p.size||.35;$("aimMovement").value=p.movement||"none";$("aimDuration").value=Math.min(120,Math.max(15,p.duration||60));$("aimHealth").value=p.health||1;$("sensitivity").value=p.sensitivity||1;$("aimTargetColor").value=p.targetColor||"#ff405f";updateAimTargetColor();
  if(p.crosshair){$("crosshairEnabled").checked=!!p.crosshair.enabled;$("crosshairColor").value=p.crosshair.color||"#ffffff";$("crosshairSize").value=p.crosshair.size||24;$("crosshairThickness").value=p.crosshair.thickness||2;$("crosshairDot").value=p.crosshair.dot??3;updateCrosshair()}
  preset="custom";updateAimLabels();toast("Profil yüklendi.");
 }
@@ -1046,6 +1054,7 @@ function clearAllData(){
 function loadSettings(){
  setThemeMode(data.settings.theme||"valorant");
  $("languageSelect").value=data.settings.language||"en";
+ $("aimTargetColor").value=data.settings.aimTargetColor||"#ff405f";
  setLanguage(data.settings.language||"en");
  const c=data.settings.crosshair||defaults().settings.crosshair;
  $("crosshairEnabled").checked=c.enabled;
