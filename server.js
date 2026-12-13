@@ -19,10 +19,12 @@ function loadEnv() {
 }
 loadEnv();
 
-const HOST = process.env.HOST || "127.0.0.1";
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const HOST = process.env.HOST || (IS_PRODUCTION ? "0.0.0.0" : "127.0.0.1");
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
-if (!["127.0.0.1", "::1", "localhost"].includes(HOST)) throw new Error("Güvenlik için sunucu yalnızca localhost üzerinde çalışabilir.");
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error("PORT geçersiz.");
+if (!["127.0.0.1", "::1", "localhost", "0.0.0.0"].includes(HOST)) throw new Error("HOST geçersiz.");
 if (ADMIN_PASSWORD.length < 16 || ADMIN_PASSWORD.includes("CHANGE-THIS")) throw new Error(".env dosyasında en az 16 karakterlik güçlü bir ADMIN_PASSWORD belirleyin.");
 
 const db = new Database(path.join(DATA_DIR, "keyflow.sqlite"));
@@ -75,8 +77,14 @@ function send(res,status,obj,extra={}) {
 }
 function body(req,limit=16384) { return new Promise((resolve,reject)=>{let s="";req.on("data",c=>{s+=c;if(s.length>limit){reject(Error("İstek çok büyük"));req.destroy();}});req.on("end",()=>{try{resolve(s?JSON.parse(s):{});}catch{reject(Error("Geçersiz JSON"));}});req.on("error",reject);});}
 function getCookie(req,n){const p=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="));return p?decodeURIComponent(p.slice(n.length+1)):"";}
-function setCookie(res,n,t,age){res.setHeader("Set-Cookie",n+"="+t+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+age);}
-function originOK(req){const o=req.headers.origin;return !o||o==="http://"+HOST+":"+PORT||o==="http://localhost:"+PORT;}
+function setCookie(res,n,t,age){res.setHeader("Set-Cookie",n+"="+t+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+age+(IS_PRODUCTION?"; Secure":""));}
+function originOK(req){
+ const o=req.headers.origin;
+ if(!o)return true;
+ const proto=String(req.headers["x-forwarded-proto"]|| (IS_PRODUCTION?"https":"http")).split(",")[0].trim();
+ const host=String(req.headers["x-forwarded-host"]||req.headers.host||"").split(",")[0].trim();
+ return !!host && o===proto+"://"+host;
+}
 function userSession(req){const t=getCookie(req,"kf_session");if(!/^[a-f0-9]{64}$/.test(t))return null;const u=q.session.get(hash(t));if(!u||u.expires_at<Date.now())return null;if(u.ban_permanent||(u.ban_until&&u.ban_until>Date.now()))return null;return u;}
 function adminOK(req){const t=getCookie(req,"kf_admin");if(!/^[a-f0-9]{64}$/.test(t))return false;const a=db.prepare("SELECT expires_at FROM admin_sessions WHERE token_hash=?").get(hash(t));return !!a&&a.expires_at>Date.now();}
 function startSession(res,id){const t=crypto.randomBytes(32).toString("hex"),now=Date.now();q.addSession.run(hash(t),id,now+604800000,now);setCookie(res,"kf_session",t,604800);}
