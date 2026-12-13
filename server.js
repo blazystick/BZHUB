@@ -54,9 +54,9 @@ const q = {
  addSession: db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)"),
  session: db.prepare("SELECT s.user_id,s.expires_at,u.username,u.ban_until,u.ban_permanent FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?"),
  delSession: db.prepare("DELETE FROM sessions WHERE token_hash=?"),
- users: db.prepare("SELECT id,username,created_at,last_login,ban_until,ban_permanent,multi_accounts FROM users ORDER BY created_at DESC"),
+ users: db.prepare("SELECT u.id,u.username,u.created_at,u.last_login,u.ban_until,u.ban_permanent,u.multi_accounts,d.data_json FROM users u LEFT JOIN user_data d ON d.user_id=u.id ORDER BY u.created_at DESC"),
  deleteUser: db.prepare("DELETE FROM users WHERE id=?"),
- ban: db.prepare("UPDATE users SET ban_until=?,ban_permanent=? WHERE id=?")
+ ban: db.prepare("UPDATE users SET ban_until=?,ban_permanent=? WHERE id=?"),\n rename: db.prepare("UPDATE users SET username=?,username_key=? WHERE id=?")
 };
 const scrypt = (p,s) => new Promise((resolve,reject)=>crypto.scrypt(p,s,64,{N:1<<15,r:8,p:1,maxmem:64*1024*1024},(e,k)=>e?reject(e):resolve(k.toString("hex"))));
 const hash = x => crypto.createHash("sha256").update(x).digest("hex");
@@ -108,8 +108,8 @@ async function route(req,res){
  if(req.method==="POST"&&p==="/api/admin/logout"){const t=getCookie(req,"kf_admin");if(/^[a-f0-9]{64}$/.test(t))db.prepare("DELETE FROM admin_sessions WHERE token_hash=?").run(hash(t));setCookie(res,"kf_admin","",0);return send(res,200,{ok:true});}
  if(p.startsWith("/api/admin/")){
   if(!adminOK(req))return send(res,401,{error:"Yönetici oturumu gerekli."});
-  if(req.method==="GET"&&p==="/api/admin/users")return send(res,200,{users:q.users.all().map(x=>({...x,multi_accounts:JSON.parse(x.multi_accounts)}))});
-  if(req.method==="DELETE"&&/^\/api\/admin\/users\/\d+$/.test(p)){q.deleteUser.run(Number(p.split("/").pop()));return send(res,200,{ok:true});}
+  if(req.method==="GET"&&p==="/api/admin/users")return send(res,200,{users:q.users.all().map(x=>{let d={};try{d=JSON.parse(x.data_json||"{}")}catch{}return {id:x.id,username:x.username,created_at:x.created_at,last_login:x.last_login,ban_until:x.ban_until,ban_permanent:!!x.ban_permanent,multi_accounts:JSON.parse(x.multi_accounts),sessions:Array.isArray(d.sessions)?d.sessions.length:0,xp:Number(d.xp)||0}})});
+  if(req.method==="DELETE"&&/^\/api\/admin\/users\/\d+$/.test(p)){q.deleteUser.run(Number(p.split("/").pop()));return send(res,200,{ok:true});}\n  if(req.method==="POST"&&p==="/api/admin/unban"){const b=await body(req),id=Number(b.id);if(!Number.isSafeInteger(id)||id<1)return send(res,400,{error:"Geçersiz kullanıcı."});q.ban.run(null,0,id);return send(res,200,{ok:true});}\n  if(req.method==="PATCH"&&p==="/api/admin/rename"){const b=await body(req),id=Number(b.id),name=String(b.username||"").trim();if(!Number.isSafeInteger(id)||id<1||!/^[a-zA-Z0-9_]{3,20}$/.test(name))return send(res,400,{error:"Kullanıcı adı geçersiz."});if(q.user.get(name.toLowerCase()))return send(res,409,{error:"Bu kullanıcı adı alınmış."});q.rename.run(name,name.toLowerCase(),id);return send(res,200,{ok:true});}
   if(req.method==="POST"&&p==="/api/admin/ban"){const b=await body(req),id=Number(b.id),perm=b.permanent===true,until=perm?null:Date.now()+Math.min(Math.max(Number(b.durationMs)||0,0),2592000000);if(!Number.isSafeInteger(id)||id<1||(!perm&&until<=Date.now()))return send(res,400,{error:"Geçersiz ban süresi."});q.ban.run(until,perm?1:0,id);return send(res,200,{ok:true});}
  }
  if(req.method==="GET"&&p==="/"){res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"});return fs.createReadStream(path.join(ROOT,"index.html")).pipe(res);}
