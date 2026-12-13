@@ -38,4 +38,4 @@ The database is created automatically at `data/keyflow.sqlite`. It stays on this
 
 ## Existing browser data
 
-Old localStorage accounts are not automatically imported as accounts. Create a new account through the local server. If the same username has old training data in that browser, the app attempts to import that progress into the new server account after login.
+Old localStorage accounts and their passwords are not automatically imported as accounts. Create a new account through the local server. Browser storage is separated by website address (origin), so data saved on GitHub Pages or a file opened with file:// may not be visible on localhost. A separate export/import migration would be needed for those cases.
