@@ -481,8 +481,8 @@ async function loadUserData(username){STORE="keyflow_user_"+username.toLowerCase
 async function submitAuth(){const username=$("authUsername").value.trim(),password=$("authPassword").value,msg=$("authMessage");if(!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}if(password.length<10){msg.textContent="Şifre en az 10 karakter olmalı.";return}$("authSubmit").disabled=true;msg.textContent="Sunucuya bağlanılıyor...";try{const response=await fetch(authMode==="register"?"/api/register":"/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});const result=await response.json();if(!response.ok){msg.textContent=result.error||"İşlem başarısız.";return}await loadUserData(result.username||username);$("authPassword").value="";msg.textContent=""}catch(err){msg.textContent="Yerel sunucuya bağlanılamadı. Siteyi localhost:3000 üzerinden aç."}finally{$("authSubmit").disabled=false}}
 function syncAdminPasswordMask(){const actual=$("adminPasswordInput"),mask=$("adminPasswordMask");if(mask)mask.value=actual.value?"******":""}
 let adminUnlocked=false;
-async function unlockAdmin(){const hash=await passwordHash($("adminPasswordInput").value,"keyflow-admin-panel-v1");if(hash!=="1f4411200526976fb4f05698eb86b208ae81a7d33487a3b3a2b0b01d4dca381b"){$("adminLoginMessage").textContent="Yönetici şifresi yanlış.";return}adminUnlocked=true;$("adminLock").style.display="none";$("adminContent").style.display="block";$("adminPasswordInput").value="";syncAdminPasswordMask();renderAdminUsers()}
-function lockAdmin(){adminUnlocked=false;$("adminLock").style.display="block";$("adminContent").style.display="none";$("adminPasswordInput").value="";syncAdminPasswordMask()}
+async async function unlockAdmin(){const password=$("adminPasswordInput").value;try{const r=await fetch("/api/admin/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const result=await r.json();if(!r.ok){$("adminLoginMessage").textContent=result.error||"Yönetici girişi reddedildi.";return}adminUnlocked=true;$("adminLock").style.display="none";$("adminContent").style.display="block";$("adminPasswordInput").value="";syncAdminPasswordMask();renderAdminUsers()}catch{$("adminLoginMessage").textContent="Yerel sunucuya bağlanılamadı."}}
+async function lockAdmin(){adminUnlocked=false;try{await fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"})}catch{}$("adminLock").style.display="block";$("adminContent").style.display="none";$("adminPasswordInput").value="";syncAdminPasswordMask()}
 function banLocalUser(id,duration){const accounts=readAccounts(),a=accounts[id];if(!a)return;if(duration==="permanent"){a.banPermanent=true;a.banUntil=null}else{a.banPermanent=false;a.banUntil=Date.now()+Number(duration)*1000}writeAccounts(accounts);renderAdminUsers();toast("Ban işlemi uygulandı.")}
 function unbanLocalUser(id){const accounts=readAccounts();if(!accounts[id])return;accounts[id].banPermanent=false;accounts[id].banUntil=null;writeAccounts(accounts);renderAdminUsers();toast("Ban kaldırıldı.")}
 function removeLocalUser(id){
@@ -514,38 +514,31 @@ function unlinkMultiAccount(id,otherId){
  accounts[otherId].multiAccounts=(accounts[otherId].multiAccounts||[]).filter(x=>x!==id);
  writeAccounts(accounts);renderAdminUsers();toast("Multi-account bağlantısı kaldırıldı.");
 }
-function renderAdminUsers(){
- const all=Object.entries(readAccounts()),root=$("adminUsers"),query=($("adminUserSearch")?.value||"").trim().toLowerCase();
- root.replaceChildren();$("adminUserCount").textContent=all.length;
- const list=all.filter(([id,a])=>id.includes(query)||(a.username||"").toLowerCase().includes(query));
- if(!list.length){root.textContent=query?"Aramayla eşleşen kullanıcı bulunamadı.":"Henüz hesap oluşturulmadı.";return}
- list.forEach(([id,a])=>{
-  let st={sessions:0,xp:0};try{const d=JSON.parse(localStorage.getItem("keyflow_user_"+id)||"{}");st.sessions=(d.sessions||[]).length;st.xp=d.xp||0}catch{}
-  const row=document.createElement("div");row.className="stat adminUser";
-  const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");
-  name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.createdAt).toLocaleDateString()+" · Son giriş: "+(a.lastLogin?new Date(a.lastLogin).toLocaleString():"Henüz yok");
-  stats.className="small";stats.textContent=st.sessions+" WASD antrenmanı · "+st.xp+" XP";
-  status.className="small";status.textContent=a.banPermanent?"DURUM: SÜRESİZ BAN":a.banUntil&&Date.now()<a.banUntil?"Ban bitişi: "+new Date(a.banUntil).toLocaleString():"Durum: Aktif";
-  info.append(name,meta,stats,status);
-  const linked=(a.multiAccounts||[]).filter(other=>all.some(([key])=>key===other));
-  if(linked.length){
-   const warning=document.createElement("div");warning.style.cssText="color:#ff647c;font-weight:800;font-size:13px;margin-top:8px";
-   warning.textContent="⚠ BU HESABIN MULTI-ACCOUNT HESAPLARI: "+linked.map(other=>all.find(([key])=>key===other)?.[1]?.username||other).join(", ");
-   info.append(warning);
-  }
-  const linkRow=document.createElement("div");linkRow.className="row";linkRow.style.marginTop="8px";
-  const pick=document.createElement("select");const empty=document.createElement("option");empty.value="";empty.textContent="Multi-account bağla...";pick.append(empty);
-  all.filter(([other])=>other!==id&&!linked.includes(other)).forEach(([other,oa])=>{const o=document.createElement("option");o.value=other;o.textContent=oa.username;pick.append(o)});
-  const linkBtn=document.createElement("button");linkBtn.textContent="Hesap bağla";linkBtn.onclick=()=>{if(pick.value)linkMultiAccount(id,pick.value)};
-  linkRow.append(pick,linkBtn);info.append(linkRow);
-  if(linked.length){const unlinkRow=document.createElement("div");unlinkRow.className="row";const unlinkPick=document.createElement("select");linked.forEach(other=>{const o=document.createElement("option");o.value=other;o.textContent=all.find(([key])=>key===other)?.[1]?.username||other;unlinkPick.append(o)});const unlinkBtn=document.createElement("button");unlinkBtn.textContent="Bağlantıyı kaldır";unlinkBtn.onclick=()=>unlinkMultiAccount(id,unlinkPick.value);unlinkRow.append(unlinkPick,unlinkBtn);info.append(unlinkRow)}
-  const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=()=>renameLocalUser(id);
-  const select=document.createElement("select");[["86400","1 gün"],["604800","7 gün"],["2592000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});
-  const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=()=>banLocalUser(id,select.value);
-  const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=()=>unbanLocalUser(id);
-  const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=()=>removeLocalUser(id);
-  actions.className="row";actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row);
- });
+async function renderAdminUsers(){
+ const root=$("adminUsers"),query=($("adminUserSearch")?.value||"").trim().toLowerCase();
+ root.replaceChildren();root.textContent="Kullanıcılar yükleniyor...";
+ try{
+  const response=await fetch("/api/admin/users",{credentials:"same-origin"});
+  if(!response.ok)throw new Error("Yönetici oturumu geçersiz. Tekrar giriş yap.");
+  const result=await response.json(),all=result.users||[],list=all.filter(a=>(a.username||"").toLowerCase().includes(query));
+  $("adminUserCount").textContent=all.length;root.replaceChildren();
+  if(!list.length){root.textContent=query?"Aramayla eşleşen kullanıcı bulunamadı.":"Henüz hesap oluşturulmadı.";return}
+  list.forEach(a=>{
+   const row=document.createElement("div");row.className="stat adminUser";
+   const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");
+   name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.created_at).toLocaleDateString()+" · Son giriş: "+(a.last_login?new Date(a.last_login).toLocaleString():"Henüz yok");
+   stats.className="small";stats.textContent=(a.sessions||0)+" WASD antrenmanı · "+(a.xp||0)+" XP";
+   status.className="small";status.textContent=a.ban_permanent?"DURUM: SÜRESİZ BAN":a.ban_until&&Date.now()<a.ban_until?"Ban bitişi: "+new Date(a.ban_until).toLocaleString():"Durum: Aktif";
+   info.append(name,meta,stats,status);
+   actions.className="row";
+   const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=async()=>{const next=prompt("Yeni kullanıcı adı:",a.username);if(next===null)return;const rr=await fetch("/api/admin/rename",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,username:next.trim()})});const x=await rr.json();if(!rr.ok){toast(x.error||"İsim değiştirilemedi.");return}renderAdminUsers()};
+   const select=document.createElement("select");[["86400000","1 gün"],["604800000","7 gün"],["2592000000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});
+   const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=async()=>{const permanent=select.value==="permanent";const rr=await fetch("/api/admin/ban",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,permanent,durationMs:permanent?0:Number(select.value)})});const x=await rr.json();if(!rr.ok){toast(x.error||"Ban uygulanamadı.");return}renderAdminUsers()};
+   const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=async()=>{const rr=await fetch("/api/admin/unban",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id})});if(!rr.ok){toast("Ban kaldırılamadı.");return}renderAdminUsers()};
+   const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=async()=>{if(!confirm('"'+a.username+'" hesabını ve verilerini kalıcı olarak silmek istiyor musun?'))return;const rr=await fetch("/api/admin/users/"+a.id,{method:"DELETE",credentials:"same-origin"});if(!rr.ok){toast("Hesap silinemedi.");return}renderAdminUsers()};
+   actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row);
+  });
+ }catch(err){root.replaceChildren();root.textContent=err.message||"Kullanıcılar yüklenemedi."}
 }
 function sound(bad=false){
  if(!data.settings.sound)return;
