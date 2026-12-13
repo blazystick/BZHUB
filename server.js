@@ -73,7 +73,7 @@ function send(res,status,obj,extra={}) {
  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), microphone=(), geolocation=()",...extra});
  res.end(JSON.stringify(obj));
 }
-function body(req) { return new Promise((resolve,reject)=>{let s="";req.on("data",c=>{s+=c;if(s.length>16384){reject(Error("İstek çok büyük"));req.destroy();}});req.on("end",()=>{try{resolve(s?JSON.parse(s):{});}catch{reject(Error("Geçersiz JSON"));}});req.on("error",reject);});}
+function body(req,limit=16384) { return new Promise((resolve,reject)=>{let s="";req.on("data",c=>{s+=c;if(s.length>limit){reject(Error("İstek çok büyük"));req.destroy();}});req.on("end",()=>{try{resolve(s?JSON.parse(s):{});}catch{reject(Error("Geçersiz JSON"));}});req.on("error",reject);});}
 function getCookie(req,n){const p=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="));return p?decodeURIComponent(p.slice(n.length+1)):"";}
 function setCookie(res,n,t,age){res.setHeader("Set-Cookie",n+"="+t+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+age);}
 function originOK(req){const o=req.headers.origin;return !o||o==="http://"+HOST+":"+PORT||o==="http://localhost:"+PORT;}
@@ -104,7 +104,7 @@ async function route(req,res){
  }
  if(req.method==="POST"&&p==="/api/logout"){const t=getCookie(req,"kf_session");if(/^[a-f0-9]{64}$/.test(t))q.delSession.run(hash(t));setCookie(res,"kf_session","",0);return send(res,200,{ok:true});}
  if(req.method==="GET"&&p==="/api/me"){const a=userSession(req);if(!a)return send(res,401,{error:"Oturum bulunamadı."});const d=q.getData.get(a.user_id);return send(res,200,{username:a.username,data:d?JSON.parse(d.data_json):{}});}
- if(req.method==="PUT"&&p==="/api/me/data"){const a=userSession(req);if(!a)return send(res,401,{error:"Oturum bulunamadı."});const b=await body(req),json=JSON.stringify(b.data??{});if(json.length>2000000)return send(res,413,{error:"Veri çok büyük."});q.saveData.run(a.user_id,json,new Date().toISOString());return send(res,200,{ok:true});}
+ if(req.method==="PUT"&&p==="/api/me/data"){const a=userSession(req);if(!a)return send(res,401,{error:"Oturum bulunamadı."});const b=await body(req,2100000),json=JSON.stringify(b.data??{});if(json.length>2000000)return send(res,413,{error:"Veri çok büyük."});q.saveData.run(a.user_id,json,new Date().toISOString());return send(res,200,{ok:true});}
  if(req.method==="POST"&&p==="/api/admin/login"){if(!allowed(req,"admin",5))return send(res,429,{error:"Yönetici giriş sınırı aşıldı."});const b=await body(req);if(!equal(String(b.password||""),ADMIN_PASSWORD))return send(res,401,{error:"Yönetici şifresi yanlış."});startAdmin(res);return send(res,200,{ok:true});}
  if(req.method==="POST"&&p==="/api/admin/logout"){const t=getCookie(req,"kf_admin");if(/^[a-f0-9]{64}$/.test(t))db.prepare("DELETE FROM admin_sessions WHERE token_hash=?").run(hash(t));setCookie(res,"kf_admin","",0);return send(res,200,{ok:true});}
  if(p.startsWith("/api/admin/")){
