@@ -40,21 +40,80 @@ const translations={
  }
 };
 function tr(key){return translations[lang][key]||key}
-const save=()=>{localStorage.setItem(STORE,JSON.stringify(data));renderAll();if(activeUsername)fetch("/api/me/data",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})}).catch(()=>toast("Sunucuya kaydedilemedi; yerel yedek korundu."))};
+let saveTimer=null;
+const save=()=>{
+ localStorage.setItem(STORE,JSON.stringify(data));renderAll();
+ if(!currentUser)return;
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  const {error}=await supabaseClient.from("user_data").upsert({user_id:currentUser.id,data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(error)toast("Buluta kaydedilemedi: "+error.message);
+ },650);
+};
 function toast(s){$("toast").textContent=s;$("toast").style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").style.display="none",2200)}
 
-const ACCOUNT_STORE="keyflow_local_accounts_v1";
-let authMode="login",activeUsername="";
-function readAccounts(){try{return JSON.parse(localStorage.getItem(ACCOUNT_STORE)||"{}")}catch{return {}}}
-function writeAccounts(a){localStorage.setItem(ACCOUNT_STORE,JSON.stringify(a))}
-async function passwordHash(password,salt){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:120000,hash:"SHA-256"},key,256);return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function toggleAuthMode(){authMode=authMode==="login"?"register":"login";$("authTitle").textContent=authMode==="login"?"Hesabına giriş yap":"Yeni hesap oluştur";$("authSubmit").textContent=authMode==="login"?"Giriş yap":"Kayıt ol";$("authToggle").textContent=authMode==="login"?"Hesap oluştur":"Giriş ekranına dön";$("authPassword").value="";$("authMessage").textContent=""}
-async function loadUserData(username){STORE="keyflow_user_"+username.toLowerCase();let old={};try{old=JSON.parse(localStorage.getItem(STORE)||"{}")}catch{}try{const response=await fetch("/api/me",{credentials:"same-origin"});if(!response.ok)throw new Error("Sunucu oturumu doğrulanamadı.");const remote=await response.json();const remoteData=remote.data||{};data={...defaults(),...(Object.keys(remoteData).length?remoteData:old),settings:{...defaults().settings,...((Object.keys(remoteData).length?remoteData:old).settings||{})}};if(!Object.keys(remoteData).length&&Object.keys(old).length)await fetch("/api/me/data",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})})}catch(err){throw err}data.keyErrors={...defaults().keyErrors,...(data.keyErrors||{})};activeUsername=username;localStorage.setItem(STORE,JSON.stringify(data));$("authGate").style.display="none";loadSettings();renderAll();refreshCoach();refreshAimProfiles();updateAimLabels()}
-async function submitAuth(){const username=$("authUsername").value.trim(),password=$("authPassword").value,msg=$("authMessage");if(!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}if(password.length<10){msg.textContent="Şifre en az 10 karakter olmalı.";return}$("authSubmit").disabled=true;msg.textContent="Sunucuya bağlanılıyor...";try{const response=await fetch(authMode==="register"?"/api/register":"/api/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});const result=await response.json();if(!response.ok){msg.textContent=result.error||"İşlem başarısız.";return}await loadUserData(result.username||username);$("authPassword").value="";msg.textContent=""}catch(err){msg.textContent="Yerel sunucuya bağlanılamadı. Siteyi localhost:3000 üzerinden aç."}finally{$("authSubmit").disabled=false}}
-function syncAdminPasswordMask(){const actual=$("adminPasswordInput"),mask=$("adminPasswordMask");if(mask)mask.value=actual.value?"******":""}
+const SUPABASE_URL="https://nrjosyplpfpxvruyrszo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_lUzjwpDZF5TYE8zUAybvaw_xXFIiiez";
+if(!window.supabase?.createClient)throw new Error("Supabase kütüphanesi yüklenemedi.");
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let authMode="login",activeUsername="",currentUser=null,currentProfile=null;
+function toggleAuthMode(){
+ authMode=authMode==="login"?"register":"login";
+ $("authTitle").textContent=authMode==="login"?"Hesabına giriş yap":"Yeni hesap oluştur";
+ $("authSubmit").textContent=authMode==="login"?"Giriş yap":"Kayıt ol";
+ $("authToggle").textContent=authMode==="login"?"Hesap oluştur":"Giriş ekranına dön";
+ $("authUsernameWrap").style.display=authMode==="register"?"block":"none";
+ $("authPassword").value="";$("authMessage").textContent="";
+}
+async function loadUserData(username){
+ currentUser=(await supabaseClient.auth.getUser()).data.user;
+ if(!currentUser)throw new Error("Oturum bulunamadı. Lütfen tekrar giriş yap.");
+ const p=await supabaseClient.from("profiles").select("username,role").eq("id",currentUser.id).single();
+ if(p.error)throw new Error("Profil yüklenemedi: "+p.error.message);
+ currentProfile=p.data;activeUsername=currentProfile.username||username||currentUser.email;
+ STORE="keyflow_user_"+currentUser.id;
+ const r=await supabaseClient.from("user_data").select("data").eq("user_id",currentUser.id).single();
+ if(r.error)throw new Error("Antrenman verileri yüklenemedi: "+r.error.message);
+ const remoteData=r.data?.data||{};
+ data={...defaults(),...remoteData,settings:{...defaults().settings,...(remoteData.settings||{})}};
+ data.keyErrors={...defaults().keyErrors,...(data.keyErrors||{})};
+ localStorage.setItem(STORE,JSON.stringify(data));
+ $("authGate").style.display="none";loadSettings();renderAll();refreshCoach();refreshAimProfiles();updateAimLabels();
+}
+async function submitAuth(){
+ const username=$("authUsername").value.trim(),email=$("authEmail").value.trim(),password=$("authPassword").value,msg=$("authMessage");
+ if(!email||!/^\\S+@\\S+\\.\\S+$/.test(email)){msg.textContent="Geçerli bir e-posta adresi gir.";return}
+ if(password.length<10){msg.textContent="Şifre en az 10 karakter olmalı.";return}
+ if(authMode==="register"&&!/^[a-zA-Z0-9_]{3,20}$/.test(username)){msg.textContent="Kullanıcı adı 3-20 karakter olmalı; harf, sayı ve _ kullan.";return}
+ $("authSubmit").disabled=true;msg.textContent="Bağlanılıyor...";
+ try{
+  if(authMode==="register"){
+   const {data:result,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
+   if(error)throw error;
+   if(!result.session){msg.textContent="Kayıt oluşturuldu. E-postana gelen doğrulama bağlantısına tıkla, ardından giriş yap.";return}
+   currentUser=result.user;
+  }else{
+   const {data:result,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;currentUser=result.user;
+  }
+  await loadUserData(currentUser.user_metadata?.username||email.split("@")[0]);
+  $("authPassword").value="";msg.textContent="";
+ }catch(err){msg.textContent=err.message||"Giriş işlemi başarısız oldu."}
+ finally{$("authSubmit").disabled=false}
+}
+async function logoutUser(){
+ clearTimeout(saveTimer);await supabaseClient.auth.signOut();
+ currentUser=null;currentProfile=null;activeUsername="";
+ $("authPassword").value="";$("authGate").style.display="grid";toast("Oturum kapatıldı.");
+}
 let adminUnlocked=false;
-async function unlockAdmin(){const password=$("adminPasswordInput").value;try{const r=await fetch("/api/admin/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});const result=await r.json();if(!r.ok){$("adminLoginMessage").textContent=result.error||"Yönetici girişi reddedildi.";return}adminUnlocked=true;$("adminLock").style.display="none";$("adminContent").style.display="block";$("adminPasswordInput").value="";syncAdminPasswordMask();renderAdminUsers()}catch{$("adminLoginMessage").textContent="Yerel sunucuya bağlanılamadı."}}
-async function lockAdmin(){adminUnlocked=false;try{await fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"})}catch{}$("adminLock").style.display="block";$("adminContent").style.display="none";$("adminPasswordInput").value="";syncAdminPasswordMask()}
+async function unlockAdmin(){
+ if(!currentUser){$("adminLoginMessage").textContent="Önce hesabına giriş yap.";return}
+ const {data:profile,error}=await supabaseClient.from("profiles").select("role").eq("id",currentUser.id).single();
+ if(error||profile?.role!=="admin"){$("adminLoginMessage").textContent="Bu hesapta yönetici yetkisi bulunmuyor.";return}
+ adminUnlocked=true;$("adminLock").style.display="none";$("adminContent").style.display="block";renderAdminUsers();
+}
+async function lockAdmin(){adminUnlocked=false;$("adminLock").style.display="block";$("adminContent").style.display="none";}
 function banLocalUser(id,duration){const accounts=readAccounts(),a=accounts[id];if(!a)return;if(duration==="permanent"){a.banPermanent=true;a.banUntil=null}else{a.banPermanent=false;a.banUntil=Date.now()+Number(duration)*1000}writeAccounts(accounts);renderAdminUsers();toast("Ban işlemi uygulandı.")}
 function unbanLocalUser(id){const accounts=readAccounts();if(!accounts[id])return;accounts[id].banPermanent=false;accounts[id].banUntil=null;writeAccounts(accounts);renderAdminUsers();toast("Ban kaldırıldı.")}
 function removeLocalUser(id){
@@ -87,38 +146,9 @@ function unlinkMultiAccount(id,otherId){
  writeAccounts(accounts);renderAdminUsers();toast("Multi-account bağlantısı kaldırıldı.");
 }
 async function renderAdminUsers(){
- const root=$("adminUsers"),query=($("adminUserSearch")?.value||"").trim().toLowerCase();
- root.replaceChildren();root.textContent="Kullanıcılar yükleniyor...";
- try{
-  const response=await fetch("/api/admin/users",{credentials:"same-origin"});
-  if(!response.ok)throw new Error("Yönetici oturumu geçersiz. Tekrar giriş yap.");
-  const result=await response.json(),all=result.users||[],list=all.filter(a=>(a.username||"").toLowerCase().includes(query));
-  $("adminUserCount").textContent=all.length;root.replaceChildren();
-  if(!list.length){root.textContent=query?"Aramayla eşleşen kullanıcı bulunamadı.":"Henüz hesap oluşturulmadı.";return}
-  list.forEach(a=>{
-   const row=document.createElement("div");row.className="stat adminUser";
-   const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");
-   name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.created_at).toLocaleDateString()+" · Son giriş: "+(a.last_login?new Date(a.last_login).toLocaleString():"Henüz yok");
-   stats.className="small";stats.textContent=(a.sessions||0)+" WASD antrenmanı · "+(a.xp||0)+" XP";
-   status.className="small";status.textContent=a.ban_permanent?"DURUM: SÜRESİZ BAN":a.ban_until&&Date.now()<a.ban_until?"Ban bitişi: "+new Date(a.ban_until).toLocaleString():"Durum: Aktif";
-   info.append(name,meta,stats,status);
-   const linked=(a.multi_accounts||[]).map(id=>all.find(x=>x.id===id)).filter(Boolean);
-   if(linked.length){const warning=document.createElement("div");warning.style.cssText="color:#ff647c;font-weight:800;font-size:13px;margin-top:8px";warning.textContent="⚠ BU HESABIN MULTI-ACCOUNT HESAPLARI: "+linked.map(x=>x.username).join(", ");info.append(warning)}
-   const linkRow=document.createElement("div");linkRow.className="row";linkRow.style.marginTop="8px";
-   const pick=document.createElement("select");const empty=document.createElement("option");empty.value="";empty.textContent="Multi-account bağla...";pick.append(empty);
-   all.filter(x=>x.id!==a.id&&!linked.some(y=>y.id===x.id)).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.username;pick.append(o)});
-   const linkBtn=document.createElement("button");linkBtn.textContent="Hesap bağla";linkBtn.onclick=async()=>{if(!pick.value)return;const rr=await fetch("/api/admin/multi",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,otherId:Number(pick.value),link:true})});if(!rr.ok){toast("Hesap bağlanamadı.");return}renderAdminUsers()};
-   linkRow.append(pick,linkBtn);info.append(linkRow);
-   if(linked.length){const unlinkRow=document.createElement("div");unlinkRow.className="row";const unlinkPick=document.createElement("select");linked.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.username;unlinkPick.append(o)});const unlinkBtn=document.createElement("button");unlinkBtn.textContent="Bağlantıyı kaldır";unlinkBtn.onclick=async()=>{const rr=await fetch("/api/admin/multi",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,otherId:Number(unlinkPick.value),link:false})});if(!rr.ok){toast("Bağlantı kaldırılamadı.");return}renderAdminUsers()};unlinkRow.append(unlinkPick,unlinkBtn);info.append(unlinkRow)}
-   actions.className="row";
-   const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=async()=>{const next=prompt("Yeni kullanıcı adı:",a.username);if(next===null)return;const rr=await fetch("/api/admin/rename",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,username:next.trim()})});const x=await rr.json();if(!rr.ok){toast(x.error||"İsim değiştirilemedi.");return}renderAdminUsers()};
-   const select=document.createElement("select");[["86400000","1 gün"],["604800000","7 gün"],["2592000000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});
-   const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=async()=>{const permanent=select.value==="permanent";const rr=await fetch("/api/admin/ban",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,permanent,durationMs:permanent?0:Number(select.value)})});const x=await rr.json();if(!rr.ok){toast(x.error||"Ban uygulanamadı.");return}renderAdminUsers()};
-   const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=async()=>{const rr=await fetch("/api/admin/unban",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id})});if(!rr.ok){toast("Ban kaldırılamadı.");return}renderAdminUsers()};
-   const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=async()=>{if(!confirm('"'+a.username+'" hesabını ve verilerini kalıcı olarak silmek istiyor musun?'))return;const rr=await fetch("/api/admin/users/"+a.id,{method:"DELETE",credentials:"same-origin"});if(!rr.ok){toast("Hesap silinemedi.");return}renderAdminUsers()};
-   actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row);
-  });
- }catch(err){root.replaceChildren();root.textContent=err.message||"Kullanıcılar yüklenemedi."}
+ const root=$("adminUsers");root.replaceChildren();
+ root.textContent="Supabase kullanıcı yönetimi için güvenli yönetici fonksiyonları sonraki adımda eklenecek.";
+ $("adminUserCount").textContent="—";
 }
 function sound(bad=false){
  if(!data.settings.sound)return;
@@ -790,4 +820,10 @@ renderAll();
 refreshCoach();
 loadSettings();
 $("authGate").style.display="grid";
-(async()=>{try{const response=await fetch("/api/me",{credentials:"same-origin"});if(response.ok){const me=await response.json();await loadUserData(me.username)}}catch{}})();
+(async()=>{
+ try{
+  const {data:sessionData,error}=await supabaseClient.auth.getSession();if(error)throw error;
+  if(sessionData.session){currentUser=sessionData.session.user;await loadUserData(currentUser.user_metadata?.username||currentUser.email?.split("@")[0]);}
+  else $("authGate").style.display="grid";
+ }catch(err){$("authGate").style.display="grid";$("authMessage").textContent=err.message||"Supabase bağlantısı kurulamadı."}
+})();
