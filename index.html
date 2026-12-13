@@ -484,6 +484,20 @@ async function unlockAdmin(){const hash=await passwordHash($("adminPasswordInput
 function lockAdmin(){adminUnlocked=false;$("adminLock").style.display="block";$("adminContent").style.display="none";$("adminPasswordInput").value=""}
 function banLocalUser(id,duration){const accounts=readAccounts(),a=accounts[id];if(!a)return;if(duration==="permanent"){a.banPermanent=true;a.banUntil=null}else{a.banPermanent=false;a.banUntil=Date.now()+Number(duration)*1000}writeAccounts(accounts);renderAdminUsers();toast("Ban işlemi uygulandı.")}
 function unbanLocalUser(id){const accounts=readAccounts();if(!accounts[id])return;accounts[id].banPermanent=false;accounts[id].banUntil=null;writeAccounts(accounts);renderAdminUsers();toast("Ban kaldırıldı.")}
+function removeLocalUser(id){
+ const accounts=readAccounts(),a=accounts[id];
+ if(!a)return;
+ if(!confirm('"'+a.username+'" hesabını ve bu tarayıcıdaki verilerini silmek istiyor musun?'))return;
+ delete accounts[id];
+ writeAccounts(accounts);
+ localStorage.removeItem("keyflow_user_"+id);
+ if(activeUsername.toLowerCase()===id){
+  activeUsername="";
+  $("authGate").style.display="grid";
+ }
+ renderAdminUsers();
+ toast("Kullanıcı hesabı silindi.");
+}
 function renameLocalUser(id){const accounts=readAccounts(),a=accounts[id];if(!a)return;const next=prompt("Yeni kullanıcı adı:",a.username);if(next===null)return;const name=next.trim(),newId=name.toLowerCase();if(!/^[a-zA-Z0-9_]{3,20}$/.test(name)){alert("Kullanıcı adı 3-20 karakter olmalı.");return}if(newId!==id&&accounts[newId]){alert("Bu kullanıcı adı zaten kullanılıyor.");return}if(newId!==id){const oldKey="keyflow_user_"+id,newKey="keyflow_user_"+newId,stored=localStorage.getItem(oldKey);if(stored!==null)localStorage.setItem(newKey,stored);localStorage.removeItem(oldKey);delete accounts[id]}a.username=name;accounts[newId]=a;writeAccounts(accounts);if(activeUsername.toLowerCase()===id){activeUsername=name;STORE="keyflow_user_"+newId}renderAdminUsers();toast("Kullanıcı adı değiştirildi.")}
 function renderAdminUsers(){const list=Object.entries(readAccounts()),root=$("adminUsers");root.replaceChildren();$("adminUserCount").textContent=list.length;if(!list.length){root.textContent="Henüz hesap oluşturulmadı.";return}list.forEach(([id,a])=>{let st={sessions:0,xp:0};try{const d=JSON.parse(localStorage.getItem("keyflow_user_"+id)||"{}");st.sessions=(d.sessions||[]).length;st.xp=d.xp||0}catch{}const row=document.createElement("div");row.className="stat adminUser";const info=document.createElement("div"),name=document.createElement("b"),meta=document.createElement("div"),stats=document.createElement("div"),status=document.createElement("div"),actions=document.createElement("div");name.textContent=a.username;meta.className="small";meta.textContent="Kayıt: "+new Date(a.createdAt).toLocaleDateString()+" · Son giriş: "+(a.lastLogin?new Date(a.lastLogin).toLocaleString():"Henüz yok");stats.className="small";stats.textContent=st.sessions+" WASD antrenmanı · "+st.xp+" XP";status.className="small";status.textContent=a.banPermanent?"DURUM: SÜRESİZ BAN":a.banUntil&&Date.now()<a.banUntil?"Ban bitişi: "+new Date(a.banUntil).toLocaleString():"Durum: Aktif";const rename=document.createElement("button");rename.textContent="Adını değiştir";rename.onclick=()=>renameLocalUser(id);const select=document.createElement("select");[["86400","1 gün"],["604800","7 gün"],["2592000","30 gün"],["permanent","Süresiz"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o)});const ban=document.createElement("button");ban.className="danger";ban.textContent="Banla";ban.onclick=()=>banLocalUser(id,select.value);const unban=document.createElement("button");unban.textContent="Banı kaldır";unban.onclick=()=>unbanLocalUser(id);const del=document.createElement("button");del.className="danger";del.textContent="Hesabı sil";del.onclick=()=>removeLocalUser(id);info.append(name,meta,stats,status);actions.className="row";actions.append(rename,select,ban,unban,del);row.append(info,actions);root.append(row)})}
 function sound(bad=false){
@@ -1011,7 +1025,24 @@ document.addEventListener("mousemove",e=>{
  camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x,-1.45,1.45);
 });
 let adminSequence="",adminLastKeyAt=0;
-document.addEventListener("keydown",e=>{if(!$("coach")?.classList.contains("active")){adminSequence="";return}if(e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1)return;const now=Date.now();if(now-adminLastKeyAt>2500)adminSequence="";adminLastKeyAt=now;adminSequence=(adminSequence+e.key.toLowerCase()).slice(-12);if(adminSequence==="blazy12yavuz"){adminSequence="";e.preventDefault();e.stopImmediatePropagation();showPage("admin");toast("Yönetici paneli açıldı.")}},true);
+const adminKeyMap={KeyB:"b",KeyL:"l",KeyA:"a",KeyZ:"z",KeyY:"y",Digit1:"1",Digit2:"2",KeyV:"v",KeyU:"u"};
+window.addEventListener("keydown",e=>{
+ if(!$("coach")?.classList.contains("active")){adminSequence="";return}
+ if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+ const ch=(e.key&&e.key.length===1?e.key:adminKeyMap[e.code]||"").toLowerCase();
+ if(!ch)return;
+ const now=Date.now();
+ if(now-adminLastKeyAt>5000)adminSequence="";
+ adminLastKeyAt=now;
+ adminSequence=(adminSequence+ch).slice(-12);
+ if(adminSequence.endsWith("blazy12yavuz")){
+  adminSequence="";
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  showPage("admin");
+  toast("Yönetici paneli açıldı.");
+ }
+},true);
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
  if(k==="f"&&gameActive&&!e.repeat){e.preventDefault();toggleFullscreen();return}
