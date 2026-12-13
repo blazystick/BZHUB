@@ -1008,8 +1008,8 @@ document.addEventListener("mousemove",e=>{
  camera.rotation.x-=e.movementY*.002*mouseSensitivity;
  camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x,-1.45,1.45);
 });
-let adminSequence="";
-document.addEventListener("keydown",e=>{if($("coach")?.classList.contains("active")&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key.length===1){adminSequence=(adminSequence+e.key.toLowerCase()).slice(-13);if(adminSequence==="blazy121yavuz"){adminSequence="";showPage("admin");toast("Yönetici paneli açıldı.")}}else if(e.key==="Escape")adminSequence=""});
+let adminSequence="",adminLastKeyAt=0;
+document.addEventListener("keydown",e=>{if(!$("coach")?.classList.contains("active")){adminSequence="";return}if(e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1)return;const now=Date.now();if(now-adminLastKeyAt>2500)adminSequence="";adminLastKeyAt=now;adminSequence=(adminSequence+e.key.toLowerCase()).slice(-12);if(adminSequence==="blazy12yavuz"){adminSequence="";e.preventDefault();e.stopImmediatePropagation();showPage("admin");toast("Yönetici paneli açıldı.")}},true);
 document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
  if(k==="f"&&gameActive&&!e.repeat){e.preventDefault();toggleFullscreen();return}
